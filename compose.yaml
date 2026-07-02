@@ -7,4 +7,22 @@ services:
       - "5000:5000"
     env_file:
       - ./apps/api/.env
+    depends_on:
+      - postgres
     restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    container_name: cloudops-postgres
+    environment:
+      POSTGRES_DB: cloudops
+      POSTGRES_USER: cloudops
+      POSTGRES_PASSWORD: cloudops
+    ports:
+      - "5432:5432"
+    volumes:
+      - cloudops-postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  cloudops-postgres-data:
