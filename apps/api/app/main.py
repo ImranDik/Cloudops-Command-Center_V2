@@ -4,6 +4,7 @@ from .config import Config
 from .extensions import db
 from .logging_config import configure_logging
 from .routes import register_routes
+from .extensions import db, migrate
 
 
 def create_app():
@@ -15,6 +16,7 @@ def create_app():
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
     db.init_app(app)
+    migrate.init_app(app, db)
 
     register_routes(app)
 
