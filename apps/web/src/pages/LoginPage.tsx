@@ -7,7 +7,7 @@ interface LoginPageProps {
 
 export default function LoginPage({ onLogin }: LoginPageProps) {
   const [username, setUsername] = useState("admin");
-  const [password, setPassword] = useState("Password123!");
+const [password, setPassword] = useState("admin123");
   const [message, setMessage] = useState("");
 
   async function handleSubmit(event: React.FormEvent) {
