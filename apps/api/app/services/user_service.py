@@ -40,5 +40,27 @@ def create_user_record(username, email, password, role="viewer"):
         db.session.rollback()
         return None, "User already exists"
     
+def update_user(user_id, data):
+    user = get_user_by_id(user_id)
+
+    if user is None:
+        return None, "User not found"
+
+    if "username" in data:
+        user.username = data["username"]
+
+    if "email" in data:
+        user.email = data["email"]
+
+    if "role" in data:
+        user.role = data["role"]
+
+    if "password" in data:
+        user.password_hash = generate_password_hash(data["password"])
+
+    db.session.commit()
+
+    return user, None
+
 def get_user_by_id(user_id):
     return User.query.get(user_id)

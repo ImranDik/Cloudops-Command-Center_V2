@@ -4,7 +4,34 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 from .decorators.roles import admin_required
 from .services.user_service import create_user_record, get_all_users, get_user_by_id
 
+from .services.user_service import (
+    create_user_record,
+    get_all_users,
+    get_user_by_id,
+    update_user,
+)
+
 users_bp = Blueprint("users", __name__)
+
+@users_bp.put("/users/<int:user_id>")
+@jwt_required()
+@admin_required
+def update_user_endpoint(user_id):
+    data = request.get_json() or {}
+
+    user, error = update_user(user_id, data)
+
+    if error:
+        return jsonify({
+            "error": error
+        }), 404
+
+    return jsonify({
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "role": user.role
+    }), 200
 
 @users_bp.get("/me")
 @jwt_required()
