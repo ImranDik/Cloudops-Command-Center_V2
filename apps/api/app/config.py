@@ -9,12 +9,10 @@ class Config:
     APP_NAME = "CloudOps Command Center"
 
     PORT = int(os.getenv("PORT", "5000"))
-
     ENVIRONMENT = os.getenv("ENVIRONMENT", "local")
-
     APP_VERSION = os.getenv("APP_VERSION", "1.0.0")
-
     COMMIT_ID = os.getenv("COMMIT_ID", "development")
+    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "change-this-in-production")
 
     DATABASE_URL = os.getenv(
         "DATABASE_URL",

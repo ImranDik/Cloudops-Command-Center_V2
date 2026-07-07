@@ -1,10 +1,28 @@
 from flask import Blueprint, jsonify, request
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import get_jwt_identity, jwt_required
+
 from .decorators.roles import admin_required
-from .services.user_service import create_user_record, get_all_users
+from .services.user_service import create_user_record, get_all_users, get_user_by_id
 
 users_bp = Blueprint("users", __name__)
 
+@users_bp.get("/me")
+@jwt_required()
+def get_current_user():
+    user_id = get_jwt_identity()
+    user = get_user_by_id(user_id)
+
+    if user is None:
+        return jsonify({
+            "error": "User not found"
+        }), 404
+
+    return jsonify({
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "role": user.role
+    }), 200
 
 @users_bp.get("/users")
 def list_users():

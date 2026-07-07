@@ -6,6 +6,7 @@ from .logging_config import configure_logging
 from .models import User
 from .routes import register_routes
 from .user_routes import users_bp
+from .auth_routes import auth_bp
 
 
 def create_app():
@@ -15,14 +16,16 @@ def create_app():
 
     app.config["SQLALCHEMY_DATABASE_URI"] = Config.DATABASE_URL
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-
+    app.config["JWT_SECRET_KEY"] = Config.JWT_SECRET_KEY
+    app.config["JWT_TOKEN_LOCATION"] = ["headers"]
+    
     db.init_app(app)
+
     migrate.init_app(app, db)
-
     register_routes(app)
-
     app.register_blueprint(users_bp)
-
+    app.register_blueprint(auth_bp)
+    
     return app
 
 

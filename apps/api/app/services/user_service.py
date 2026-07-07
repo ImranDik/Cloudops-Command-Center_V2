@@ -39,3 +39,6 @@ def create_user_record(username, email, password, role="viewer"):
     except IntegrityError:
         db.session.rollback()
         return None, "User already exists"
+    
+def get_user_by_id(user_id):
+    return User.query.get(user_id)
