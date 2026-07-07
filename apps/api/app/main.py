@@ -1,7 +1,7 @@
 from flask import Flask
 
 from .config import Config
-from .extensions import db, migrate
+from .extensions import db, migrate, jwt
 from .logging_config import configure_logging
 from .models import User
 from .routes import register_routes
@@ -19,9 +19,10 @@ def create_app():
     app.config["JWT_SECRET_KEY"] = Config.JWT_SECRET_KEY
     app.config["JWT_TOKEN_LOCATION"] = ["headers"]
     
+    
     db.init_app(app)
-
     migrate.init_app(app, db)
+    jwt.init_app(app)
     register_routes(app)
     app.register_blueprint(users_bp)
     app.register_blueprint(auth_bp)
