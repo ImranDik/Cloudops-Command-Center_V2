@@ -62,5 +62,16 @@ def update_user(user_id, data):
 
     return user, None
 
+def delete_user(user_id):
+    user = get_user_by_id(user_id)
+
+    if user is None:
+        return "User not found"
+
+    db.session.delete(user)
+    db.session.commit()
+
+    return None
+
 def get_user_by_id(user_id):
     return User.query.get(user_id)

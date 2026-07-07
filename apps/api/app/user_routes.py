@@ -9,9 +9,25 @@ from .services.user_service import (
     get_all_users,
     get_user_by_id,
     update_user,
+    delete_user,
 )
 
 users_bp = Blueprint("users", __name__)
+
+@users_bp.delete("/users/<int:user_id>")
+@jwt_required()
+@admin_required
+def delete_user_endpoint(user_id):
+    error = delete_user(user_id)
+
+    if error:
+        return jsonify({
+            "error": error
+        }), 404
+
+    return jsonify({
+        "message": "User deleted successfully"
+    }), 200
 
 @users_bp.put("/users/<int:user_id>")
 @jwt_required()
