@@ -1,15 +1,13 @@
 from flask import Blueprint, jsonify, request
-from werkzeug.security import generate_password_hash
 
-from .extensions import db
-from .models import User
+from .services.user_service import create_user_record, get_all_users
 
 users_bp = Blueprint("users", __name__)
 
 
 @users_bp.get("/users")
 def list_users():
-    users = User.query.all()
+    users = get_all_users()
 
     return jsonify([
         {
@@ -25,17 +23,32 @@ def list_users():
 
 @users_bp.post("/users")
 def create_user():
-    data = request.get_json()
+    data = request.get_json() or {}
 
-    user = User(
+    required_fields = ["username", "email", "password"]
+
+    missing_fields = [
+        field for field in required_fields
+        if not data.get(field)
+    ]
+
+    if missing_fields:
+        return jsonify({
+            "error": "Missing required fields",
+            "missing_fields": missing_fields
+        }), 400
+
+    user, error = create_user_record(
         username=data["username"],
         email=data["email"],
-        password_hash=generate_password_hash(data["password"]),
+        password=data["password"],
         role=data.get("role", "viewer")
     )
 
-    db.session.add(user)
-    db.session.commit()
+    if error:
+        return jsonify({
+            "error": error
+        }), 409
 
     return jsonify({
         "id": user.id,
