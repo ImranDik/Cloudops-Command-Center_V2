@@ -1,5 +1,6 @@
 from flask import Blueprint, jsonify, request
-
+from flask_jwt_extended import jwt_required
+from .decorators.roles import admin_required
 from .services.user_service import create_user_record, get_all_users
 
 users_bp = Blueprint("users", __name__)
@@ -22,6 +23,8 @@ def list_users():
 
 
 @users_bp.post("/users")
+@jwt_required()
+@admin_required
 def create_user():
     data = request.get_json() or {}
 
