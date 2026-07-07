@@ -5,7 +5,7 @@ from .extensions import db
 from .logging_config import configure_logging
 from .routes import register_routes
 from .extensions import db, migrate
-
+from .models import User
 
 def create_app():
     configure_logging()

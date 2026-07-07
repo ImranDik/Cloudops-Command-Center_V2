@@ -9,6 +9,8 @@ services:
       - ./apps/api/.env
     depends_on:
       - postgres
+    volumes:
+      - ./apps/api:/app
     restart: unless-stopped
 
   postgres:
