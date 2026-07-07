@@ -24,6 +24,24 @@ def get_current_user():
         "role": user.role
     }), 200
 
+@users_bp.get("/users/<int:user_id>")
+@jwt_required()
+def get_user(user_id):
+    user = get_user_by_id(user_id)
+
+    if user is None:
+        return jsonify({
+            "error": "User not found"
+        }), 404
+
+    return jsonify({
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "role": user.role,
+        "created_at": user.created_at.isoformat()
+    }), 200
+
 @users_bp.get("/users")
 def list_users():
     users = get_all_users()
