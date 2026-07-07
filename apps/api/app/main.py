@@ -1,11 +1,12 @@
 from flask import Flask
 
 from .config import Config
-from .extensions import db
-from .logging_config import configure_logging
-from .routes import register_routes
 from .extensions import db, migrate
+from .logging_config import configure_logging
 from .models import User
+from .routes import register_routes
+from .user_routes import users_bp
+
 
 def create_app():
     configure_logging()
@@ -19,6 +20,8 @@ def create_app():
     migrate.init_app(app, db)
 
     register_routes(app)
+
+    app.register_blueprint(users_bp)
 
     return app
 
