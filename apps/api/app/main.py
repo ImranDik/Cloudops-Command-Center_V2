@@ -7,7 +7,7 @@ from .models import User
 from .routes import register_routes
 from .user_routes import users_bp
 from .auth_routes import auth_bp
-
+from flask_cors import CORS
 
 def create_app():
     configure_logging()
@@ -18,7 +18,12 @@ def create_app():
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["JWT_SECRET_KEY"] = Config.JWT_SECRET_KEY
     app.config["JWT_TOKEN_LOCATION"] = ["headers"]
-    
+    CORS(app, origins=[
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:5174",
+])
     
     db.init_app(app)
     migrate.init_app(app, db)

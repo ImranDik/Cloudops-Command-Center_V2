@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+
+import Layout from "./components/Layout";
 import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
+import UsersPage from "./pages/UsersPage";
+import DeploymentsPage from "./pages/DeploymentsPage";
+import IncidentsPage from "./pages/IncidentsPage";
+import SettingsPage from "./pages/SettingsPage";
+
 import type { User } from "./types/user";
 
 function App() {
@@ -9,6 +16,7 @@ function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
 
   function handleLogin(token: string, user: User) {
+    localStorage.setItem("access_token", token);
     setToken(token);
     setCurrentUser(user);
   }
@@ -17,6 +25,10 @@ function App() {
     localStorage.removeItem("access_token");
     setToken("");
     setCurrentUser(null);
+  }
+
+  function protectedPage(page: React.ReactNode) {
+    return token ? page : <Navigate to="/login" />;
   }
 
   return (
@@ -28,15 +40,16 @@ function App() {
         />
 
         <Route
-          path="/dashboard"
-          element={
-            token ? (
-              <DashboardPage currentUser={currentUser} onLogout={handleLogout} />
-            ) : (
-              <Navigate to="/login" />
-            )
-          }
-        />
+          element={protectedPage(
+            <Layout currentUserName={currentUser?.username || "admin"} onLogout={handleLogout} />
+          )}
+        >
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/users" element={<UsersPage />} />
+          <Route path="/deployments" element={<DeploymentsPage />} />
+          <Route path="/incidents" element={<IncidentsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+        </Route>
 
         <Route path="*" element={<Navigate to={token ? "/dashboard" : "/login"} />} />
       </Routes>

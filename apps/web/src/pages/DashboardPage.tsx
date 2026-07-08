@@ -1,55 +1,72 @@
-import { Link } from "react-router-dom";
-import type { User } from "../types/user";
+import { useEffect, useState } from "react";
+import { getDashboardStats } from "../api/dashboardApi";
+import type { DashboardStats } from "../api/dashboardApi";
+import StatusBadge from "../components/StatusBadge";
 
-interface DashboardPageProps {
-  currentUser: User | null;
-  onLogout: () => void;
-}
+export default function DashboardPage() {
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [loading, setLoading] = useState(true);
 
-export default function DashboardPage({
-  currentUser,
-  onLogout,
-}: DashboardPageProps) {
+  useEffect(() => {
+    async function loadDashboard() {
+      try {
+        const data = await getDashboardStats();
+        setStats(data);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadDashboard();
+  }, []);
+
+  if (loading) {
+    return <h2>Loading dashboard...</h2>;
+  }
+
+  if (!stats) {
+    return <h2>Unable to load dashboard.</h2>;
+  }
+
   return (
     <div>
-      <header>
-        <h1>CloudOps Command Center</h1>
-        <p>Welcome {currentUser?.username || "back"}</p>
-        <button onClick={onLogout}>Logout</button>
-      </header>
-
-      <hr />
+      <h1>Dashboard</h1>
 
       <section>
-        <h2>Dashboard</h2>
+        <h2>System Overview</h2>
 
-        <div>
-          <Link to="/users">
-            <button>👥 Users</button>
-          </Link>
+        <ul>
+          <li>
+            API Status: <StatusBadge status={stats.apiHealth} />
+          </li>
 
-          <Link to="/deployments">
-            <button>🚀 Deployments</button>
-          </Link>
+          <li>
+            Database Status:{" "}
+            <StatusBadge status={stats.databaseHealth} />
+          </li>
 
-          <Link to="/incidents">
-            <button>⚠ Incidents</button>
-          </Link>
+          <li>Total Users: {stats.totalUsers}</li>
 
-          <Link to="/settings">
-            <button>⚙ Settings</button>
-          </Link>
-        </div>
+          <li>Total Deployments: {stats.totalDeployments}</li>
+
+          <li>Open Incidents: {stats.openIncidents}</li>
+        </ul>
       </section>
 
-      <section>
-        <h3>System Overview</h3>
-        <ul>
-          <li>API Status: Online</li>
-          <li>Database: Connected</li>
-          <li>Active Users: 1</li>
-          <li>Open Incidents: 0</li>
-        </ul>
+      <section style={{ marginTop: "30px" }}>
+        <h2>Recent Activity</h2>
+
+        {stats.recentActivity.length === 0 ? (
+          <p>No recent activity.</p>
+        ) : (
+          <ul>
+            {stats.recentActivity.map((activity, index) => (
+              <li key={index}>{activity}</li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );
