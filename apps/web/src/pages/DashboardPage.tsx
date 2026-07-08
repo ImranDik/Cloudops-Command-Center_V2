@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getDashboardStats } from "../api/dashboardApi";
 import type { DashboardStats } from "../api/dashboardApi";
 import StatusBadge from "../components/StatusBadge";
+import { Link } from "react-router-dom";
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -40,6 +41,10 @@ export default function DashboardPage() {
     <div>
       <h1>Dashboard</h1>
 
+      <Link to="/gameops" style={gameOpsButtonStyle}>
+        GameOps Command Center
+      </Link>
+
       <section>
         <h2>System Overview</h2>
 
@@ -76,3 +81,15 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+const gameOpsButtonStyle = {
+  display: "inline-block",
+  padding: "12px 18px",
+  borderRadius: "10px",
+  backgroundColor: "#7c3aed",
+  color: "#ffffff",
+  textDecoration: "none",
+  fontWeight: 700,
+  marginTop: "16px",
+  marginBottom: "20px",
+};

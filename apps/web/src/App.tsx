@@ -8,7 +8,7 @@ import UsersPage from "./pages/UsersPage";
 import DeploymentsPage from "./pages/DeploymentsPage";
 import IncidentsPage from "./pages/IncidentsPage";
 import SettingsPage from "./pages/SettingsPage";
-
+import GameOpsPage from "./pages/GameOpsPage";
 import type { User } from "./types/user";
 
 function App() {
@@ -69,6 +69,7 @@ function App() {
           <Route path="/deployments" element={<DeploymentsPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/gameops" element={<GameOpsPage />} />
         </Route>
 
         <Route
