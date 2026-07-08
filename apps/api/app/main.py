@@ -7,6 +7,7 @@ from .models import User
 from .routes import register_routes
 from .user_routes import users_bp
 from .auth_routes import auth_bp
+from .dashboard_routes import dashboard_bp
 from flask_cors import CORS
 
 def create_app():
@@ -31,6 +32,7 @@ def create_app():
     register_routes(app)
     app.register_blueprint(users_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(dashboard_bp)
     
     return app
 

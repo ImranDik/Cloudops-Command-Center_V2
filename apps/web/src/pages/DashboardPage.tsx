@@ -6,14 +6,20 @@ import StatusBadge from "../components/StatusBadge";
 export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     async function loadDashboard() {
       try {
+        setError("");
         const data = await getDashboardStats();
         setStats(data);
       } catch (error) {
-        console.error(error);
+        if (error instanceof Error) {
+          setError(error.message);
+        } else {
+          setError("Failed to load dashboard.");
+        }
       } finally {
         setLoading(false);
       }
@@ -27,7 +33,7 @@ export default function DashboardPage() {
   }
 
   if (!stats) {
-    return <h2>Unable to load dashboard.</h2>;
+    return <h2>{error || "Unable to load dashboard."}</h2>;
   }
 
   return (
@@ -43,8 +49,7 @@ export default function DashboardPage() {
           </li>
 
           <li>
-            Database Status:{" "}
-            <StatusBadge status={stats.databaseHealth} />
+            Database Status: <StatusBadge status={stats.databaseHealth} />
           </li>
 
           <li>Total Users: {stats.totalUsers}</li>

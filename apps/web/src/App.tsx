@@ -12,17 +12,28 @@ import SettingsPage from "./pages/SettingsPage";
 import type { User } from "./types/user";
 
 function App() {
-  const [token, setToken] = useState(localStorage.getItem("access_token") || "");
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const savedUser = localStorage.getItem("current_user");
+
+  const [token, setToken] = useState(
+    localStorage.getItem("access_token") || ""
+  );
+
+  const [currentUser, setCurrentUser] = useState<User | null>(
+    savedUser ? JSON.parse(savedUser) : null
+  );
 
   function handleLogin(token: string, user: User) {
     localStorage.setItem("access_token", token);
+    localStorage.setItem("current_user", JSON.stringify(user));
+
     setToken(token);
     setCurrentUser(user);
   }
 
   function handleLogout() {
     localStorage.removeItem("access_token");
+    localStorage.removeItem("current_user");
+
     setToken("");
     setCurrentUser(null);
   }
@@ -36,12 +47,21 @@ function App() {
       <Routes>
         <Route
           path="/login"
-          element={!token ? <LoginPage onLogin={handleLogin} /> : <Navigate to="/dashboard" />}
+          element={
+            !token ? (
+              <LoginPage onLogin={handleLogin} />
+            ) : (
+              <Navigate to="/dashboard" />
+            )
+          }
         />
 
         <Route
           element={protectedPage(
-            <Layout currentUserName={currentUser?.username || "admin"} onLogout={handleLogout} />
+            <Layout
+              currentUserName={currentUser?.username || "admin"}
+              onLogout={handleLogout}
+            />
           )}
         >
           <Route path="/dashboard" element={<DashboardPage />} />
@@ -51,7 +71,10 @@ function App() {
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
 
-        <Route path="*" element={<Navigate to={token ? "/dashboard" : "/login"} />} />
+        <Route
+          path="*"
+          element={<Navigate to={token ? "/dashboard" : "/login"} />}
+        />
       </Routes>
     </BrowserRouter>
   );

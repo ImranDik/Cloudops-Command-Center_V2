@@ -17,6 +17,7 @@ const [password, setPassword] = useState("admin123");
       const data = await login(username, password);
 
       localStorage.setItem("access_token", data.access_token);
+      localStorage.setItem("current_user", JSON.stringify(data.user));
 
       onLogin(data.access_token, data.user);
     } catch (error) {
