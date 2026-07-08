@@ -3,12 +3,18 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import Layout from "./components/Layout";
 import LoginPage from "./pages/LoginPage";
+
 import DashboardPage from "./pages/DashboardPage";
 import UsersPage from "./pages/UsersPage";
+
 import DeploymentsPage from "./pages/DeploymentsPage";
 import IncidentsPage from "./pages/IncidentsPage";
+
 import SettingsPage from "./pages/SettingsPage";
+
 import GameOpsPage from "./pages/GameOpsPage";
+import GameServersPage from "./pages/GameServersPage";
+
 import type { User } from "./types/user";
 
 function App() {
@@ -70,6 +76,7 @@ function App() {
           <Route path="/incidents" element={<IncidentsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/gameops" element={<GameOpsPage />} />
+          <Route path="/gameops/servers" element={<GameServersPage />} />
         </Route>
 
         <Route
