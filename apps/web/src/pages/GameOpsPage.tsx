@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getGameOpsStats } from "../api/gameOpsApi";
 import type { GameOpsStats } from "../api/gameOpsApi";
+import { Link } from "react-router-dom";
 
 export default function GameOpsPage() {
   const [stats, setStats] = useState<GameOpsStats | null>(null);
@@ -68,7 +69,10 @@ export default function GameOpsPage() {
         <h2>Quick Actions</h2>
 
         <div style={quickActionGridStyle}>
-          <button style={quickActionStyle}>Server Manager</button>
+          <Link to="/gameops/servers" style={quickActionLinkStyle}>
+            Server Manager
+          </Link>
+          
           <button style={quickActionStyle}>Player Reports</button>
           <button style={quickActionStyle}>Matchmaking</button>
           <button style={quickActionStyle}>Game Updates</button>
@@ -153,4 +157,18 @@ const activityPanelStyle = {
   border: "1px solid #374151",
   borderRadius: "16px",
   padding: "20px",
+};
+
+const quickActionLinkStyle = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: "16px",
+  borderRadius: "12px",
+  border: "1px solid #4b5563",
+  backgroundColor: "#1f2937",
+  color: "#ffffff",
+  fontWeight: 700,
+  textDecoration: "none",
+  cursor: "pointer",
 };
