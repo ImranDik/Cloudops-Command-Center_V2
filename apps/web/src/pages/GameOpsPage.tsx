@@ -12,6 +12,10 @@ export default function GameOpsPage() {
     }
 
     loadStats();
+
+    const interval = window.setInterval(loadStats, 5000);
+
+    return () => window.clearInterval(interval);
   }, []);
 
   if (!stats) {
@@ -27,26 +31,9 @@ export default function GameOpsPage() {
       </p>
 
       <div style={cardGridStyle}>
-        <div style={cardStyle}>
-          <h2>Live Players</h2>
-          <p style={metricStyle}>
-            {stats.livePlayers.toLocaleString()}
-          </p>
-        </div>
-
-        <div style={cardStyle}>
-          <h2>Active Matches</h2>
-          <p style={metricStyle}>
-            {stats.activeMatches.toLocaleString()}
-          </p>
-        </div>
-
-        <div style={cardStyle}>
-          <h2>Server Regions</h2>
-          <p style={metricStyle}>
-            {stats.regions.join(" / ")}
-          </p>
-        </div>
+        <MetricCard title="Live Players" value={stats.livePlayers.toLocaleString()} />
+        <MetricCard title="Active Matches" value={stats.activeMatches.toLocaleString()} />
+        <MetricCard title="Server Regions" value={stats.regions.join(" / ")} />
 
         <div style={cardStyle}>
           <h2>Game Status</h2>
@@ -61,11 +48,54 @@ export default function GameOpsPage() {
                   : "#ef4444",
             }}
           >
-            {stats.gameStatus.charAt(0).toUpperCase() +
-              stats.gameStatus.slice(1)}
+            {stats.gameStatus.charAt(0).toUpperCase() + stats.gameStatus.slice(1)}
           </p>
         </div>
       </div>
+
+      <section style={sectionStyle}>
+        <h2>Live Operations</h2>
+
+        <div style={cardGridStyle}>
+          <MetricCard title="Current Season" value="Season 4: Galactic Wars" />
+          <MetricCard title="Current Event" value="Double XP Weekend" />
+          <MetricCard title="Next Maintenance" value="2 days 4 hours" />
+          <MetricCard title="Patch Version" value="v2.4.1" />
+        </div>
+      </section>
+
+      <section style={sectionStyle}>
+        <h2>Quick Actions</h2>
+
+        <div style={quickActionGridStyle}>
+          <button style={quickActionStyle}>Server Manager</button>
+          <button style={quickActionStyle}>Player Reports</button>
+          <button style={quickActionStyle}>Matchmaking</button>
+          <button style={quickActionStyle}>Game Updates</button>
+          <button style={quickActionStyle}>Anti-Cheat</button>
+          <button style={quickActionStyle}>Analytics</button>
+        </div>
+      </section>
+
+      <section style={sectionStyle}>
+        <h2>Recent Activity</h2>
+
+        <div style={activityPanelStyle}>
+          <p>Player peak reached 13,112 concurrent users.</p>
+          <p>Patch v2.4.1 deployed to staging.</p>
+          <p>EU matchmaking latency returned to normal.</p>
+          <p>Double XP Weekend event activated.</p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function MetricCard({ title, value }: { title: string; value: string }) {
+  return (
+    <div style={cardStyle}>
+      <h2>{title}</h2>
+      <p style={metricStyle}>{value}</p>
     </div>
   );
 }
@@ -94,4 +124,33 @@ const cardStyle = {
 const metricStyle = {
   fontSize: "28px",
   fontWeight: 700,
+};
+
+const sectionStyle = {
+  marginTop: "36px",
+};
+
+const quickActionGridStyle = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+  gap: "14px",
+  marginTop: "16px",
+};
+
+const quickActionStyle = {
+  padding: "16px",
+  borderRadius: "12px",
+  border: "1px solid #4b5563",
+  backgroundColor: "#1f2937",
+  color: "#ffffff",
+  fontWeight: 700,
+  cursor: "pointer",
+};
+
+const activityPanelStyle = {
+  backgroundColor: "#111827",
+  color: "#d1d5db",
+  border: "1px solid #374151",
+  borderRadius: "16px",
+  padding: "20px",
 };
