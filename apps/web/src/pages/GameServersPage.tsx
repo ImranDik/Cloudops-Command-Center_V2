@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import {
+  drainServer,
   getGameServers,
-  updateGameServer,
+  maintenanceServer,
+  restartServer,
+  shutdownServer,
+  tickServers,
 } from "../api/gameServersApi";
+
 import type {
   GameServer,
   GameServerStatus,
@@ -17,16 +22,63 @@ export default function GameServersPage() {
       setServers(data);
     }
 
+    async function refreshMetrics() {
+      const data = await tickServers();
+      setServers(data);
+    }
+
     loadServers();
+
+    const interval = window.setInterval(refreshMetrics, 3000);
+
+    return () => {
+      window.clearInterval(interval);
+    };
   }, []);
 
-  async function changeServerStatus(id: number, status: GameServerStatus) {
-    const updated = await updateGameServer(id, { status });
+  function replaceServer(updated: GameServer) {
+    setServers((current) =>
+      current.map((server) =>
+        server.id === updated.id ? updated : server
+      )
+    );
+  }
+
+  async function handleRestart(server: GameServer) {
+    const updated = await restartServer(server.id);
 
     if (updated) {
-      setServers((current) =>
-        current.map((server) => (server.id === id ? updated : server))
-      );
+      replaceServer(updated);
+    }
+  }
+
+  async function handleMaintenance(server: GameServer) {
+    const updated = await maintenanceServer(server.id);
+
+    if (updated) {
+      replaceServer(updated);
+    }
+  }
+
+  async function handleDrain(server: GameServer) {
+    const updated = await drainServer(server.id);
+
+    if (updated) {
+      replaceServer(updated);
+    }
+  }
+
+  async function handleShutdown(server: GameServer) {
+    const confirmed = window.confirm(
+      `Shutdown ${server.name}? This will disconnect all players on this server.`
+    );
+
+    if (!confirmed) return;
+
+    const updated = await shutdownServer(server.id);
+
+    if (updated) {
+      replaceServer(updated);
     }
   }
 
@@ -53,8 +105,14 @@ export default function GameServersPage() {
             </div>
 
             <div style={statsGridStyle}>
-              <ServerStat label="Players" value={server.playersOnline.toLocaleString()} />
-              <ServerStat label="Matches" value={server.activeMatches.toString()} />
+              <ServerStat
+                label="Players"
+                value={server.playersOnline.toLocaleString()}
+              />
+              <ServerStat
+                label="Matches"
+                value={server.activeMatches.toString()}
+              />
               <ServerStat label="CPU" value={`${server.cpuUsage}%`} />
               <ServerStat label="Memory" value={`${server.memoryUsage}%`} />
               <ServerStat label="Version" value={server.version} />
@@ -63,28 +121,28 @@ export default function GameServersPage() {
             <div style={buttonRowStyle}>
               <button
                 style={primaryButtonStyle}
-                onClick={() => changeServerStatus(server.id, "online")}
+                onClick={() => handleRestart(server)}
               >
                 Restart
               </button>
 
               <button
                 style={warningButtonStyle}
-                onClick={() => changeServerStatus(server.id, "maintenance")}
+                onClick={() => handleMaintenance(server)}
               >
                 Maintenance
               </button>
 
               <button
                 style={secondaryButtonStyle}
-                onClick={() => changeServerStatus(server.id, "degraded")}
+                onClick={() => handleDrain(server)}
               >
                 Drain
               </button>
 
               <button
                 style={dangerButtonStyle}
-                onClick={() => changeServerStatus(server.id, "offline")}
+                onClick={() => handleShutdown(server)}
               >
                 Shutdown
               </button>
