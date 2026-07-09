@@ -39,7 +39,20 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <h1>Dashboard</h1>
+      <h1>CloudOps Command Center</h1>
+      
+        <div style={disclaimerStyle}>
+          <strong>Simulation Notice</strong>
+          <p style={{ marginTop: "8px" }}>
+            This application is a production-style simulation built for learning,
+            portfolio, and demonstration purposes. Some dashboards, metrics, deployments,
+            incidents, and operational data are generated or simulated and do not
+            represent live production infrastructure.
+          </p>
+        </div>
+
+      
+
 
       <Link to="/gameops" style={gameOpsButtonStyle}>
         GameOps Command Center
@@ -92,4 +105,15 @@ const gameOpsButtonStyle = {
   fontWeight: 700,
   marginTop: "16px",
   marginBottom: "20px",
+};
+
+const disclaimerStyle = {
+  backgroundColor: "#fef3c7",
+  border: "1px solid #f59e0b",
+  borderLeft: "6px solid #d97706",
+  borderRadius: "12px",
+  padding: "16px",
+  marginTop: "20px",
+  marginBottom: "30px",
+  color: "#78350f",
 };
