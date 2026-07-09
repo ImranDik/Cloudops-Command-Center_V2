@@ -75,7 +75,9 @@ export default function GameOpsPage() {
           
           <button style={quickActionStyle}>Player Reports</button>
           <button style={quickActionStyle}>Matchmaking</button>
-          <button style={quickActionStyle}>Game Updates</button>
+          <Link to="/gameops/updates" style={quickActionLinkStyle}>
+            Game Updates
+          </Link>
           <button style={quickActionStyle}>Anti-Cheat</button>
           <button style={quickActionStyle}>Analytics</button>
         </div>

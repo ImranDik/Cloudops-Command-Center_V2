@@ -11,11 +11,12 @@ import DeploymentsPage from "./pages/DeploymentsPage";
 import IncidentsPage from "./pages/IncidentsPage";
 
 import SettingsPage from "./pages/SettingsPage";
-
 import GameOpsPage from "./pages/GameOpsPage";
-import GameServersPage from "./pages/GameServersPage";
 
 import type { User } from "./types/user";
+import GameUpdatesPage from "./pages/GameUpdatesPage";
+
+import GameServersPage from "./pages/GameServersPage";
 
 function App() {
   const savedUser = localStorage.getItem("current_user");
@@ -74,11 +75,10 @@ function App() {
           <Route path="/users" element={<UsersPage />} />
           <Route path="/deployments" element={<DeploymentsPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
+          <Route path="/gameops/servers" element={<GameServersPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/gameops" element={<GameOpsPage />} />
-          <Route path="/gameops/servers" element={<GameServersPage />} />
-        </Route>
-
+          <Route path="/gameops/updates" element={<GameUpdatesPage />} />        </Route>
         <Route
           path="*"
           element={<Navigate to={token ? "/dashboard" : "/login"} />}
