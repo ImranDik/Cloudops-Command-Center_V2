@@ -17,6 +17,7 @@ import type { User } from "./types/user";
 import GameUpdatesPage from "./pages/GameUpdatesPage";
 
 import GameServersPage from "./pages/GameServersPage";
+import NebulaArenaPage from "./pages/NebulaArenaPage";
 
 function App() {
   const savedUser = localStorage.getItem("current_user");
@@ -75,6 +76,7 @@ function App() {
           <Route path="/users" element={<UsersPage />} />
           <Route path="/deployments" element={<DeploymentsPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
+          <Route path="/game/nebula-arena" element={<NebulaArenaPage />} />
           <Route path="/gameops/servers" element={<GameServersPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/gameops" element={<GameOpsPage />} />
