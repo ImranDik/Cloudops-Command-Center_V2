@@ -13,6 +13,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    setMessage("");
 
     try {
       const data = await login(username, password);
@@ -34,37 +35,52 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
     <main>
       <h1>CloudOps Command Center</h1>
 
-      <form onSubmit={handleSubmit}>
+      <form
+        onSubmit={handleSubmit}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "14px",
+          width: "100%",
+          maxWidth: "420px",
+        }}
+      >
         <input
           value={username}
-          onChange={(e) => setUsername(e.target.value)}
+          onChange={(event) => setUsername(event.target.value)}
           placeholder="Username"
         />
 
         <input
           type="password"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(event) => setPassword(event.target.value)}
           placeholder="Password"
         />
 
-        <button type="submit">
-          Sign In
-        </button>
+        <button type="submit">Sign In</button>
+
+        <p
+          style={{
+            margin: "4px 0 0",
+            textAlign: "center",
+          }}
+        >
+          Don&apos;t have an account?{" "}
+          <Link to="/signup">Create account</Link>
+        </p>
       </form>
 
-      <p
-        style={{
-          marginTop: "16px",
-          marginBottom: 0,
-          textAlign: "center",
-        }}
-      >
-        Don&apos;t have an account?{" "}
-        <Link to="/signup">Create account</Link>
-      </p>
-
-      <p>{message}</p>
+      {message && (
+        <p
+          style={{
+            marginTop: "16px",
+            color: "#ef4444",
+          }}
+        >
+          {message}
+        </p>
+      )}
     </main>
   );
 }

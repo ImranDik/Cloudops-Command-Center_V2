@@ -20,9 +20,11 @@ import GameServersPage from "./pages/GameServersPage";
 import GameLauncherPage from "./pages/GameLauncherPage";
 
 import SignupPage from "./pages/SignupPage";
+import { getAppSettings } from "./services/settingsStorage";
 
 function App() {
   const savedUser = localStorage.getItem("current_user");
+  const landingPage = getAppSettings().account.defaultLandingPage;
 
   const [token, setToken] = useState(
     localStorage.getItem("access_token") || ""
@@ -61,7 +63,7 @@ function App() {
             !token ? (
               <LoginPage onLogin={handleLogin} />
             ) : (
-              <Navigate to="/dashboard" />
+              <Navigate to={landingPage} />
             )
           }
         />
@@ -72,7 +74,7 @@ function App() {
             !token ? (
               <SignupPage />
             ) : (
-              <Navigate to="/dashboard" />
+              <Navigate to={landingPage} />
             )
           }
         />
@@ -97,7 +99,7 @@ function App() {
         </Route>
         <Route
           path="*"
-          element={<Navigate to={token ? "/dashboard" : "/login"} />}
+          element={<Navigate to={token ? landingPage : "/login"} />}
         />
       </Routes>
     </BrowserRouter>
