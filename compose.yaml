@@ -7,24 +7,13 @@ services:
       - "5000:5000"
     env_file:
       - ./apps/api/.env
-    depends_on:
-      - postgres
-    volumes:
-      - ./apps/api:/app
-    restart: unless-stopped
-
-  postgres:
-    image: postgres:16
-    container_name: cloudops-postgres
     environment:
-      POSTGRES_DB: cloudops
-      POSTGRES_USER: cloudops
-      POSTGRES_PASSWORD: cloudops
-    ports:
-      - "5432:5432"
+      ENVIRONMENT: local
+      LOCAL_BOOTSTRAP_DATABASE: "true"
+      DATABASE_URL: sqlite:////app/instance/cloudops-local.db
     volumes:
-      - cloudops-postgres-data:/var/lib/postgresql/data
+      - cloudops-data:/app/instance
     restart: unless-stopped
 
 volumes:
-  cloudops-postgres-data:
+  cloudops-data:

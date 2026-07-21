@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { login } from "../services/api";
+import { Link } from "react-router-dom";
 
 interface LoginPageProps {
   onLogin: (token: string, user: any) => void;
@@ -7,7 +8,7 @@ interface LoginPageProps {
 
 export default function LoginPage({ onLogin }: LoginPageProps) {
   const [username, setUsername] = useState("admin");
-const [password, setPassword] = useState("admin123");
+  const [password, setPassword] = useState("admin123");
   const [message, setMessage] = useState("");
 
   async function handleSubmit(event: React.FormEvent) {
@@ -51,6 +52,17 @@ const [password, setPassword] = useState("admin123");
           Sign In
         </button>
       </form>
+
+      <p
+        style={{
+          marginTop: "16px",
+          marginBottom: 0,
+          textAlign: "center",
+        }}
+      >
+        Don&apos;t have an account?{" "}
+        <Link to="/signup">Create account</Link>
+      </p>
 
       <p>{message}</p>
     </main>

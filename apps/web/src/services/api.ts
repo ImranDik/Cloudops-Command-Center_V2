@@ -1,22 +1,43 @@
-const API_URL = "http://localhost:5000";
+import { apiPost } from "../api/client";
 
-export async function login(username: string, password: string) {
-  const response = await fetch(`${API_URL}/login`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      username,
-      password,
-    }),
+export interface LoginResponse {
+  access_token: string;
+  user: {
+    id: number;
+    username: string;
+    email: string;
+    role: string;
+  };
+}
+
+export async function login(
+  username: string,
+  password: string
+): Promise<LoginResponse> {
+  return apiPost<LoginResponse>("/login", {
+    username,
+    password,
   });
+}
 
-  const data = await response.json();
+export interface SignupResponse {
+  message: string;
+  user: {
+    id: number;
+    username: string;
+    email: string;
+    role: string;
+  };
+}
 
-  if (!response.ok) {
-    throw new Error(data.error || "Login failed");
-  }
-
-  return data;
+export async function signup(
+  username: string,
+  email: string,
+  password: string
+): Promise<SignupResponse> {
+  return apiPost<SignupResponse>("/signup", {
+    username,
+    email,
+    password,
+  });
 }

@@ -1,68 +1,61 @@
-export type IncidentStatus = "open" | "investigating" | "resolved";
-export type IncidentPriority = "low" | "medium" | "high" | "critical";
+import { apiDelete, apiGet, apiPost, apiPut } from "./client";
 
-export interface Incident {
+export type TicketStatus =
+  | "open"
+  | "in_progress"
+  | "investigating"
+  | "resolved"
+  | "closed";
+export type TicketPriority = "low" | "medium" | "high" | "critical";
+export type TicketType = "incident" | "request" | "problem" | "change";
+
+export interface TicketUser {
   id: number;
+  username: string;
+}
+
+export interface Ticket {
+  id: number;
+  ticket_number: string;
   title: string;
-  service: string;
-  status: IncidentStatus;
-  priority: IncidentPriority;
-  createdAt: string;
+  description: string;
+  ticket_type: TicketType;
+  priority: TicketPriority;
+  status: TicketStatus;
+  category: string | null;
+  environment: string | null;
+  affected_service: string | null;
+  created_by: TicketUser | null;
+  assigned_to: TicketUser | null;
+  created_at: string;
+  updated_at: string;
+  resolved_at: string | null;
 }
 
-let incidents: Incident[] = [
-  {
-    id: 1,
-    title: "API latency spike",
-    service: "Backend API",
-    status: "investigating",
-    priority: "high",
-    createdAt: "2026-07-08 09:20",
-  },
-  {
-    id: 2,
-    title: "Database connection warnings",
-    service: "PostgreSQL",
-    status: "open",
-    priority: "medium",
-    createdAt: "2026-07-08 08:45",
-  },
-  {
-    id: 3,
-    title: "Frontend build issue",
-    service: "Web App",
-    status: "resolved",
-    priority: "low",
-    createdAt: "2026-07-07 17:10",
-  },
-];
-
-export async function getIncidents() {
-  return incidents;
+export interface TicketInput {
+  title: string;
+  description: string;
+  ticket_type: TicketType;
+  priority: TicketPriority;
+  status?: TicketStatus;
+  category?: string;
+  environment?: string;
+  affected_service?: string;
+  assigned_to_id?: number | null;
 }
 
-export async function createIncident(
-  incident: Omit<Incident, "id" | "status" | "createdAt">
-) {
-  const newIncident: Incident = {
-    id: Date.now(),
-    ...incident,
-    status: "open",
-    createdAt: new Date().toLocaleString(),
-  };
-
-  incidents = [newIncident, ...incidents];
-
-  return newIncident;
+export function getTickets() {
+  return apiGet<Ticket[]>("/tickets");
 }
 
-export async function updateIncidentStatus(
-  id: number,
-  status: IncidentStatus
-) {
-  incidents = incidents.map((incident) =>
-    incident.id === id ? { ...incident, status } : incident
-  );
+export function createTicket(input: TicketInput) {
+  return apiPost<Ticket>("/tickets", input);
+}
 
-  return incidents.find((incident) => incident.id === id);
+export function updateTicket(id: number, input: Partial<TicketInput>) {
+  return apiPut<Ticket>(`/tickets/${id}`, input);
+}
+
+export function deleteTicket(id: number) {
+  return apiDelete(`/tickets/${id}`);
 }

@@ -1,10 +1,10 @@
-export default function NebulaArenaPage() {
+export default function GameLauncherPage() {
   return (
     <div>
-      <h1>Nebula Arena</h1>
+      <h1>Game Launcher</h1>
 
       <p style={descriptionStyle}>
-        A browser-based top-down survival arena that will later connect to GameOps.
+        A browser-based game launcher that brings together a collection of games for CloudOps Command Center
       </p>
 
       <div style={gameShellStyle}>

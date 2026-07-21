@@ -5,10 +5,12 @@ WORKDIR /app
 RUN adduser --disabled-password --gecos "" appuser
 
 COPY requirements.txt .
-
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+
+RUN mkdir -p /app/instance \
+    && chown -R appuser:appuser /app
 
 USER appuser
 
