@@ -17,7 +17,9 @@ import type { User } from "./types/user";
 import GameUpdatesPage from "./pages/GameUpdatesPage";
 
 import GameServersPage from "./pages/GameServersPage";
-import NebulaArenaPage from "./pages/NebulaArenaPage";
+import GameLauncherPage from "./pages/GameLauncherPage";
+
+import SignupPage from "./pages/SignupPage";
 
 function App() {
   const savedUser = localStorage.getItem("current_user");
@@ -65,6 +67,17 @@ function App() {
         />
 
         <Route
+          path="/signup"
+          element={
+            !token ? (
+              <SignupPage />
+            ) : (
+              <Navigate to="/dashboard" />
+            )
+          }
+        />
+
+        <Route
           element={protectedPage(
             <Layout
               currentUserName={currentUser?.username || "admin"}
@@ -76,11 +89,12 @@ function App() {
           <Route path="/users" element={<UsersPage />} />
           <Route path="/deployments" element={<DeploymentsPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
-          <Route path="/game/nebula-arena" element={<NebulaArenaPage />} />
+          <Route path="/game-launcher" element={<GameLauncherPage />} />
           <Route path="/gameops/servers" element={<GameServersPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/gameops" element={<GameOpsPage />} />
-          <Route path="/gameops/updates" element={<GameUpdatesPage />} />        </Route>
+          <Route path="/gameops/updates" element={<GameUpdatesPage />} />
+        </Route>
         <Route
           path="*"
           element={<Navigate to={token ? "/dashboard" : "/login"} />}

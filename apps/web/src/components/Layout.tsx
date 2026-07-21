@@ -82,8 +82,8 @@ export default function Layout({
                 Overview
               </NavLink>
             
-              <NavLink to="/game/nebula-arena" style={gameNavStyle}>
-                Play Nebula Arena
+              <NavLink to="/game-launcher" style={gameNavStyle}>
+                Game Launcher
               </NavLink>
 
               <NavLink to="/gameops/servers" style={gameNavStyle}>

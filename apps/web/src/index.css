@@ -109,3 +109,35 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+:root {
+  --app-accent: #2563eb;
+  --app-header: #111827;
+  --app-sidebar: #0f172a;
+  --app-background: #f8fafc;
+  --app-text: #1f2937;
+  --app-heading: #111827;
+  --app-font-family: Inter, Arial, sans-serif;
+  --app-font-size: 16px;
+  --app-spacing: 16px;
+}
+
+body {
+  margin: 0;
+  background: var(--app-background);
+  color: var(--app-text);
+  font-family: var(--app-font-family);
+  font-size: var(--app-font-size);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--app-heading);
+}
+
+button,
+a {
+  accent-color: var(--app-accent);
+}

@@ -74,7 +74,7 @@ export default function DashboardPage() {
 
           <li>Total Deployments: {stats.totalDeployments}</li>
 
-          <li>Open Incidents: {stats.openIncidents}</li>
+          <li>Open Incidents / Tickets: {stats.openIncidents}</li>
         </ul>
       </section>
 
