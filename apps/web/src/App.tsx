@@ -22,6 +22,18 @@ import GameLauncherPage from "./pages/GameLauncherPage";
 import SignupPage from "./pages/SignupPage";
 import { getAppSettings } from "./services/settingsStorage";
 
+import PlayerReportsPage from "./pages/PlayerReportsPage";
+import CodeOfConductLayout from "./pages/CodeOfConduct/CodeOfConductLayout";
+
+import CodeOfConductOverviewPage from "./pages/CodeOfConduct/OverviewPage";
+import GameRulesPage from "./pages/CodeOfConduct/GameRulesPage";
+
+import ModeratorPoliciesPage from "./pages/CodeOfConduct/ModeratorPoliciesPage";
+import EnforcementMatrixPage from "./pages/CodeOfConduct/EnforcementMatrixPage";
+
+import AppealsPage from "./pages/CodeOfConduct/AppealsPage";
+import VersionHistoryPage from "./pages/CodeOfConduct/VersionHistoryPage";
+
 function App() {
   const savedUser = localStorage.getItem("current_user");
   const landingPage = getAppSettings().account.defaultLandingPage;
@@ -92,11 +104,25 @@ function App() {
           <Route path="/deployments" element={<DeploymentsPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
           <Route path="/game-launcher" element={<GameLauncherPage />} />
-          <Route path="/gameops/servers" element={<GameServersPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
           <Route path="/gameops" element={<GameOpsPage />} />
+          <Route path="/gameops/servers" element={<GameServersPage />} />
+          <Route path="/gameops/reports" element={<PlayerReportsPage />} />
           <Route path="/gameops/updates" element={<GameUpdatesPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
         </Route>
+
+        <Route
+          path="/gameops/code-of-conduct"
+          element={<CodeOfConductLayout />}
+        >
+          <Route index element={<CodeOfConductOverviewPage />} />
+          <Route path="rules" element={<GameRulesPage />} />
+          <Route path="moderation" element={<ModeratorPoliciesPage />} />
+          <Route path="enforcement" element={<EnforcementMatrixPage />} />
+          <Route path="appeals" element={<AppealsPage />} />
+          <Route path="history" element={<VersionHistoryPage />} />
+        </Route>
+          <Route path="/settings" element={<SettingsPage />} />
         <Route
           path="*"
           element={<Navigate to={token ? landingPage : "/login"} />}

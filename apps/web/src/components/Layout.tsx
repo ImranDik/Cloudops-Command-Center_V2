@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { getAppSettings } from "../services/settingsStorage";
 import type { AppSettings } from "../types/settings";
 
@@ -12,8 +12,14 @@ export default function Layout({
   currentUserName = "admin",
   onLogout,
 }: LayoutProps) {
+  const location = useLocation();
+
   const [cloudOpsOpen, setCloudOpsOpen] = useState(true);
   const [gameOpsOpen, setGameOpsOpen] = useState(true);
+  const [codeOfConductOpen, setCodeOfConductOpen] = useState(
+    location.pathname.startsWith("/gameops/code-of-conduct"),
+  );
+
   const [settings, setSettings] = useState<AppSettings>(getAppSettings);
 
   useEffect(() => {
@@ -22,23 +28,69 @@ export default function Layout({
       setSettings(customEvent.detail ?? getAppSettings());
     };
 
-    window.addEventListener("cloudops-settings-changed", handleSettingsChanged);
-    return () => window.removeEventListener("cloudops-settings-changed", handleSettingsChanged);
+    window.addEventListener(
+      "cloudops-settings-changed",
+      handleSettingsChanged,
+    );
+
+    return () =>
+      window.removeEventListener(
+        "cloudops-settings-changed",
+        handleSettingsChanged,
+      );
   }, []);
 
+  useEffect(() => {
+    if (location.pathname.startsWith("/gameops/code-of-conduct")) {
+      setGameOpsOpen(true);
+      setCodeOfConductOpen(true);
+    }
+  }, [location.pathname]);
+
   const collapsed = settings.appearance.sidebarCollapsed;
-  const appName = settings.administration.applicationName || "CloudOps Command Center";
+
+  const appName =
+    settings.administration.applicationName ||
+    "CloudOps Command Center";
+
   const features = settings.administration;
 
   const navStyle = ({ isActive }: { isActive: boolean }) => ({
     display: "block",
     padding: collapsed ? "11px 8px" : "11px 14px",
     borderRadius: "calc(var(--app-radius) - 4px)",
-    backgroundColor: isActive ? "var(--app-accent)" : "transparent",
+    backgroundColor: isActive
+      ? "var(--app-accent)"
+      : "transparent",
     color: "#ffffff",
     textDecoration: "none",
     fontWeight: 700,
-    textAlign: collapsed ? ("center" as const) : ("left" as const),
+    textAlign: collapsed
+      ? ("center" as const)
+      : ("left" as const),
+    whiteSpace: "nowrap" as const,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  });
+
+  const subNavStyle = ({
+    isActive,
+  }: {
+    isActive: boolean;
+  }) => ({
+    display: "block",
+    padding: collapsed ? "9px 5px" : "9px 12px",
+    borderRadius: "calc(var(--app-radius) - 6px)",
+    backgroundColor: isActive
+      ? "color-mix(in srgb, var(--app-accent) 30%, transparent)"
+      : "transparent",
+    color: isActive ? "#ffffff" : "rgba(255,255,255,0.72)",
+    textDecoration: "none",
+    fontSize: collapsed ? "11px" : "13px",
+    fontWeight: isActive ? 800 : 600,
+    textAlign: collapsed
+      ? ("center" as const)
+      : ("left" as const),
     whiteSpace: "nowrap" as const,
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -46,58 +98,286 @@ export default function Layout({
 
   const gameNavStyle = navStyle;
 
-  return (
-    <div style={{ minHeight: "100vh", background: "var(--app-background)" }}>
-      <header style={headerStyle}>
-        <h1 style={{ margin: 0, color: "#ffffff", fontSize: "24px" }}>{appName}</h1>
+  const isCodeOfConductRoute =
+    location.pathname.startsWith("/gameops/code-of-conduct");
 
-        <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-          <span>Welcome {settings.account.displayName || currentUserName}</span>
-          <button style={logoutButtonStyle} onClick={onLogout}>Logout</button>
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        background: "var(--app-background)",
+      }}
+    >
+      <header style={headerStyle}>
+        <h1
+          style={{
+            margin: 0,
+            color: "#ffffff",
+            fontSize: "24px",
+          }}
+        >
+          {appName}
+        </h1>
+
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "14px",
+          }}
+        >
+          <span>
+            Welcome{" "}
+            {settings.account.displayName || currentUserName}
+          </span>
+
+          <button
+            type="button"
+            style={logoutButtonStyle}
+            onClick={onLogout}
+          >
+            Logout
+          </button>
         </div>
       </header>
 
       {features.maintenanceMode && (
         <div style={maintenanceStyle}>
-          Maintenance mode is enabled. Non-administrator access should be restricted before production use.
+          Maintenance mode is enabled. Non-administrator access
+          should be restricted before production use.
         </div>
       )}
 
-      <div style={{ display: "flex", minHeight: "calc(100vh - 73px)" }}>
-        <aside style={{ ...sidebarStyle, width: collapsed ? "112px" : "270px" }}>
-          <button style={sectionButtonStyle} onClick={() => setCloudOpsOpen((open) => !open)}>
-            {cloudOpsOpen ? "▼" : "▶"} {collapsed ? "Cloud" : "CloudOps"}
+      <div
+        style={{
+          display: "flex",
+          minHeight: "calc(100vh - 73px)",
+        }}
+      >
+        <aside
+          style={{
+            ...sidebarStyle,
+            width: collapsed ? "112px" : "270px",
+          }}
+        >
+          <button
+            type="button"
+            style={sectionButtonStyle}
+            onClick={() =>
+              setCloudOpsOpen((open) => !open)
+            }
+          >
+            {cloudOpsOpen ? "▼" : "▶"}{" "}
+            {collapsed ? "Cloud" : "CloudOps"}
           </button>
 
           {cloudOpsOpen && (
             <div style={sectionLinksStyle}>
-              <NavLink to="/dashboard" style={navStyle}>{collapsed ? "Dash" : "Dashboard"}</NavLink>
-              <NavLink to="/users" style={navStyle}>{collapsed ? "Users" : "Users"}</NavLink>
-              <NavLink to="/deployments" style={navStyle}>{collapsed ? "Deploy" : "Deployments"}</NavLink>
-              <NavLink to="/incidents" style={navStyle}>{collapsed ? "Tickets" : "Incidents / Tickets"}</NavLink>
-              <NavLink to="/settings" style={navStyle}>{collapsed ? "Setup" : "Settings"}</NavLink>
+              <NavLink to="/dashboard" style={navStyle}>
+                {collapsed ? "Dash" : "Dashboard"}
+              </NavLink>
+
+              <NavLink to="/users" style={navStyle}>
+                Users
+              </NavLink>
+
+              <NavLink to="/deployments" style={navStyle}>
+                {collapsed ? "Deploy" : "Deployments"}
+              </NavLink>
+
+              <NavLink to="/incidents" style={navStyle}>
+                {collapsed ? "Tickets" : "Incidents / Tickets"}
+              </NavLink>
+
+              <NavLink to="/settings" style={navStyle}>
+                {collapsed ? "Setup" : "Settings"}
+              </NavLink>
             </div>
           )}
 
-          <button style={sectionButtonStyle} onClick={() => setGameOpsOpen((open) => !open)}>
-            {gameOpsOpen ? "▼" : "▶"} {collapsed ? "Game" : "GameOps"}
+          <button
+            type="button"
+            style={sectionButtonStyle}
+            onClick={() => setGameOpsOpen((open) => !open)}
+          >
+            {gameOpsOpen ? "▼" : "▶"}{" "}
+            {collapsed ? "Game" : "GameOps"}
           </button>
 
           {gameOpsOpen && (
             <div style={sectionLinksStyle}>
-              <NavLink to="/gameops" style={gameNavStyle}>{collapsed ? "Home" : "Overview"}</NavLink>
-              {features.enableGameLauncher && <NavLink to="/game-launcher" style={gameNavStyle}>{collapsed ? "Launch" : "Game Launcher"}</NavLink>}
-              <NavLink to="/gameops/servers" style={gameNavStyle}>{collapsed ? "Servers" : "Server Manager"}</NavLink>
-              {features.enablePlayerReports && <NavLink to="/gameops/reports" style={gameNavStyle}>{collapsed ? "Reports" : "Player Reports"}</NavLink>}
-              {features.enableMatchmaking && <NavLink to="/gameops/matchmaking" style={gameNavStyle}>{collapsed ? "Match" : "Matchmaking"}</NavLink>}
-              <NavLink to="/gameops/updates" style={gameNavStyle}>{collapsed ? "Updates" : "Game Updates"}</NavLink>
-              {features.enableAntiCheat && <NavLink to="/gameops/anticheat" style={gameNavStyle}>{collapsed ? "A-Cheat" : "Anti-Cheat"}</NavLink>}
-              {features.enableAnalytics && <NavLink to="/gameops/analytics" style={gameNavStyle}>{collapsed ? "Stats" : "Analytics"}</NavLink>}
+              <NavLink to="/gameops" end style={gameNavStyle}>
+                {collapsed ? "Home" : "Overview"}
+              </NavLink>
+
+              {features.enableGameLauncher && (
+                <NavLink
+                  to="/game-launcher"
+                  style={gameNavStyle}
+                >
+                  {collapsed ? "Launch" : "Game Launcher"}
+                </NavLink>
+              )}
+
+              <NavLink
+                to="/gameops/servers"
+                style={gameNavStyle}
+              >
+                {collapsed ? "Servers" : "Server Manager"}
+              </NavLink>
+
+              {features.enablePlayerReports && (
+                <NavLink
+                  to="/gameops/reports"
+                  style={gameNavStyle}
+                >
+                  {collapsed ? "Reports" : "Player Reports"}
+                </NavLink>
+              )}
+
+              <NavLink
+                to="/gameops/updates"
+                style={gameNavStyle}
+              >
+                {collapsed ? "Updates" : "Game Updates"}
+              </NavLink>
+
+              {features.enableCodeOfConduct && (
+                <div style={dropdownContainerStyle}>
+                  <button
+                    type="button"
+                    style={{
+                      ...conductDropdownButtonStyle,
+                      padding: collapsed
+                        ? "11px 8px"
+                        : "11px 14px",
+                      background: isCodeOfConductRoute
+                        ? "color-mix(in srgb, var(--app-accent) 22%, transparent)"
+                        : "transparent",
+                      borderColor: isCodeOfConductRoute
+                        ? "color-mix(in srgb, var(--app-accent) 65%, transparent)"
+                        : "transparent",
+                      textAlign: collapsed
+                        ? "center"
+                        : "left",
+                    }}
+                    onClick={() =>
+                      setCodeOfConductOpen((open) => !open)
+                    }
+                    aria-expanded={codeOfConductOpen}
+                    aria-controls="code-of-conduct-submenu"
+                  >
+                    <span
+                      style={{
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {collapsed
+                        ? "Conduct"
+                        : "Code of Conduct"}
+                    </span>
+
+                    {!collapsed && (
+                      <span
+                        style={{
+                          display: "inline-block",
+                          marginLeft: "8px",
+                          transform: codeOfConductOpen
+                            ? "rotate(0deg)"
+                            : "rotate(-90deg)",
+                          transition: "transform 160ms ease",
+                        }}
+                        aria-hidden="true"
+                      >
+                        ▼
+                      </span>
+                    )}
+                  </button>
+
+                  {codeOfConductOpen && (
+                    <div
+                      id="code-of-conduct-submenu"
+                      style={{
+                        ...submenuStyle,
+                        marginLeft: collapsed ? 0 : "14px",
+                        paddingLeft: collapsed ? 0 : "10px",
+                        borderLeft: collapsed
+                          ? "none"
+                          : "1px solid rgba(255,255,255,0.18)",
+                      }}
+                    >
+                      <NavLink
+                        to="/gameops/code-of-conduct"
+                        end
+                        style={subNavStyle}
+                      >
+                        {collapsed ? "Over" : "Overview"}
+                      </NavLink>
+
+                      <NavLink
+                        to="/gameops/code-of-conduct/rules"
+                        style={subNavStyle}
+                      >
+                        {collapsed ? "Rules" : "Game Rules"}
+                      </NavLink>
+
+                      <NavLink
+                        to="/gameops/code-of-conduct/moderation"
+                        style={subNavStyle}
+                      >
+                        {collapsed
+                          ? "Mod"
+                          : "Moderator Policies"}
+                      </NavLink>
+
+                      <NavLink
+                        to="/gameops/code-of-conduct/enforcement"
+                        style={subNavStyle}
+                      >
+                        {collapsed
+                          ? "Matrix"
+                          : "Enforcement Matrix"}
+                      </NavLink>
+
+                      <NavLink
+                        to="/gameops/code-of-conduct/appeals"
+                        style={subNavStyle}
+                      >
+                        Appeals
+                      </NavLink>
+
+                      <NavLink
+                        to="/gameops/code-of-conduct/history"
+                        style={subNavStyle}
+                      >
+                        {collapsed ? "History" : "Version History"}
+                      </NavLink>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {features.enableAnalytics && (
+                <NavLink
+                  to="/gameops/analytics"
+                  style={gameNavStyle}
+                >
+                  {collapsed ? "Stats" : "Analytics"}
+                </NavLink>
+              )}
             </div>
           )}
         </aside>
 
-        <main style={{ flex: 1, minWidth: 0, padding: "var(--app-spacing)" }}>
+        <main
+          style={{
+            flex: 1,
+            minWidth: 0,
+            padding: "var(--app-spacing)",
+          }}
+        >
           <Outlet />
         </main>
       </div>
@@ -150,6 +430,33 @@ const sectionLinksStyle = {
   display: "flex",
   flexDirection: "column" as const,
   gap: "8px",
+};
+
+const dropdownContainerStyle = {
+  display: "flex",
+  flexDirection: "column" as const,
+  gap: "5px",
+};
+
+const conductDropdownButtonStyle = {
+  width: "100%",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  border: "1px solid transparent",
+  borderRadius: "calc(var(--app-radius) - 4px)",
+  color: "#ffffff",
+  fontFamily: "inherit",
+  fontSize: "inherit",
+  fontWeight: 700,
+  cursor: "pointer",
+  overflow: "hidden",
+};
+
+const submenuStyle = {
+  display: "flex",
+  flexDirection: "column" as const,
+  gap: "4px",
 };
 
 const logoutButtonStyle = {

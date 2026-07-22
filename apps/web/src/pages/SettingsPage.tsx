@@ -424,36 +424,134 @@ function NotificationsPanel({ value, onChange }: { value: NotificationSettings; 
   );
 }
 
-function AdministrationPanel({ value, onChange }: { value: AdministrationSettings; onChange: (patch: Partial<AdministrationSettings>) => void }) {
+function AdministrationPanel({
+  value,
+  onChange,
+}: {
+  value: AdministrationSettings;
+  onChange: (patch: Partial<AdministrationSettings>) => void;
+}) {
   return (
     <>
       <section className="settings-section">
-        <PanelHeading title="Administration" description="Configure platform-wide defaults and feature access." />
+        <PanelHeading
+          title="Administration"
+          description="Configure platform-wide defaults and feature access."
+        />
+
         <div className="settings-grid">
-          <TextField label="Organisation name" value={value.organisationName} onChange={(organisationName) => onChange({ organisationName })} />
-          <TextField label="Application name" value={value.applicationName} onChange={(applicationName) => onChange({ applicationName })} />
-          <TextField label="Ticket prefix" value={value.ticketPrefix} maxLength={8} onChange={(ticketPrefix) => onChange({ ticketPrefix: ticketPrefix.toUpperCase() })} />
-          <SelectField label="Default user role" value={value.defaultUserRole} options={[["user", "User"], ["viewer", "Viewer"], ["engineer", "Engineer"], ["admin", "Admin"]]} onChange={(defaultUserRole) => onChange({ defaultUserRole: defaultUserRole as AdministrationSettings["defaultUserRole"] })} />
+          <TextField
+            label="Organisation name"
+            value={value.organizationName}
+            onChange={(organizationName) => onChange({ organizationName })}
+          />
+
+          <TextField
+            label="Application name"
+            value={value.applicationName}
+            onChange={(applicationName) => onChange({ applicationName })}
+          />
+
+          <TextField
+            label="Ticket prefix"
+            value={value.ticketPrefix}
+            maxLength={8}
+            onChange={(ticketPrefix) =>
+              onChange({ ticketPrefix: ticketPrefix.toUpperCase() })
+            }
+          />
+
+          <SelectField
+            label="Default user role"
+            value={value.defaultUserRole}
+            options={[
+              ["user", "User"],
+              ["viewer", "Viewer"],
+              ["engineer", "Engineer"],
+              ["admin", "Admin"],
+            ]}
+            onChange={(defaultUserRole) =>
+              onChange({
+                defaultUserRole:
+                  defaultUserRole as AdministrationSettings["defaultUserRole"],
+              })
+            }
+          />
         </div>
+
         <div className="toggle-list settings-toggle-spacing">
-          <ToggleSetting label="Allow public signup" description="Show the public account creation page." checked={value.allowPublicSignup} onChange={(allowPublicSignup) => onChange({ allowPublicSignup })} />
-          <ToggleSetting label="Require account approval" description="New accounts require administrator approval." checked={value.requireAccountApproval} onChange={(requireAccountApproval) => onChange({ requireAccountApproval })} />
-          <ToggleSetting label="Maintenance mode" description="Mark the platform as unavailable for non-admin users." checked={value.maintenanceMode} onChange={(maintenanceMode) => onChange({ maintenanceMode })} />
+          <ToggleSetting
+            label="Enable public signup"
+            description="Show the public account creation page."
+            checked={value.enableSignup}
+            onChange={(enableSignup) => onChange({ enableSignup })}
+          />
+
+          <ToggleSetting
+            label="Maintenance mode"
+            description="Mark the platform as unavailable for non-admin users."
+            checked={value.maintenanceMode}
+            onChange={(maintenanceMode) => onChange({ maintenanceMode })}
+          />
         </div>
       </section>
+
       <section className="settings-section">
-        <PanelHeading title="Feature flags" description="Control which GameOps features are visible." />
+        <PanelHeading
+          title="Feature flags"
+          description="Control which GameOps features are visible."
+        />
+
         <div className="toggle-list">
-          <ToggleSetting label="Game Launcher" description="Enable the Game Launcher page." checked={value.enableGameLauncher} onChange={(enableGameLauncher) => onChange({ enableGameLauncher })} />
-          <ToggleSetting label="Player Reports" description="Enable player report workflows." checked={value.enablePlayerReports} onChange={(enablePlayerReports) => onChange({ enablePlayerReports })} />
-          <ToggleSetting label="Matchmaking" description="Enable matchmaking controls." checked={value.enableMatchmaking} onChange={(enableMatchmaking) => onChange({ enableMatchmaking })} />
-          <ToggleSetting label="Anti-Cheat" description="Enable anti-cheat monitoring." checked={value.enableAntiCheat} onChange={(enableAntiCheat) => onChange({ enableAntiCheat })} />
-          <ToggleSetting label="Analytics" description="Enable game analytics pages." checked={value.enableAnalytics} onChange={(enableAnalytics) => onChange({ enableAnalytics })} />
+          <ToggleSetting
+            label="Game Launcher"
+            description="Enable the Game Launcher page."
+            checked={value.enableGameLauncher}
+            onChange={(enableGameLauncher) =>
+              onChange({ enableGameLauncher })
+            }
+          />
+
+          <ToggleSetting
+            label="Player Reports"
+            description="Enable player report workflows."
+            checked={value.enablePlayerReports}
+            onChange={(enablePlayerReports) =>
+              onChange({ enablePlayerReports })
+            }
+          />
+
+          <ToggleSetting
+            label="Code of Conduct"
+            description="Enable player conduct policies and moderation controls."
+            checked={value.enableCodeOfConduct}
+            onChange={(enableCodeOfConduct) =>
+              onChange({ enableCodeOfConduct })
+            }
+          />
+
+          <ToggleSetting
+            label="Analytics"
+            description="Enable game analytics pages."
+            checked={value.enableAnalytics}
+            onChange={(enableAnalytics) =>
+              onChange({ enableAnalytics })
+            }
+          />
         </div>
       </section>
+
       <section className="settings-section danger-zone">
-        <PanelHeading title="Danger zone" description="These controls affect the whole platform." />
-        <p>Administrative values are currently stored in this browser. Connect them to protected backend settings endpoints before using them in production.</p>
+        <PanelHeading
+          title="Danger zone"
+          description="These controls affect the whole platform."
+        />
+
+        <p>
+          Administrative values are currently stored in this browser. Connect
+          them to protected backend settings endpoints before using them in
+          production.
+        </p>
       </section>
     </>
   );

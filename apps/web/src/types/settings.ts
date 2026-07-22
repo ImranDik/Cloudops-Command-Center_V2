@@ -65,17 +65,17 @@ export interface NotificationSettings {
 }
 
 export interface AdministrationSettings {
-  organisationName: string;
+  organizationName: string;
   applicationName: string;
-  allowPublicSignup: boolean;
-  requireAccountApproval: boolean;
-  maintenanceMode: boolean;
   ticketPrefix: string;
-  defaultUserRole: "user" | "viewer" | "engineer" | "admin";
+  defaultUserRole: string;
+
+  enableSignup: boolean;
+  maintenanceMode: boolean;
+
   enableGameLauncher: boolean;
   enablePlayerReports: boolean;
-  enableMatchmaking: boolean;
-  enableAntiCheat: boolean;
+  enableCodeOfConduct: boolean;
   enableAnalytics: boolean;
 }
 
