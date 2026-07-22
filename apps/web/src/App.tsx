@@ -34,6 +34,8 @@ import EnforcementMatrixPage from "./pages/CodeOfConduct/EnforcementMatrixPage";
 import AppealsPage from "./pages/CodeOfConduct/AppealsPage";
 import VersionHistoryPage from "./pages/CodeOfConduct/VersionHistoryPage";
 
+import AnalyticsPage from "./pages/AnalyticsPage";
+
 function App() {
   const savedUser = localStorage.getItem("current_user");
   const landingPage = getAppSettings().account.defaultLandingPage;
@@ -109,6 +111,7 @@ function App() {
           <Route path="/gameops/reports" element={<PlayerReportsPage />} />
           <Route path="/gameops/updates" element={<GameUpdatesPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/gameops/analytics" element={<AnalyticsPage />} />
         </Route>
 
         <Route
