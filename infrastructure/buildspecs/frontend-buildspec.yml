@@ -28,27 +28,23 @@ phases:
       - |
         if [[ "${BUILD_MODE}" != "deploy" ]]; then
           echo "Frontend test mode completed; no assets were published."
-          exit 0
-        fi
-      - export BUILD_DIRECTORY="${CODEBUILD_SRC_DIR}/${FRONTEND_DIRECTORY}/${FRONTEND_OUTPUT_DIRECTORY}"
-      - test -f "${BUILD_DIRECTORY}/index.html"
-      - |
-        aws s3 sync "${BUILD_DIRECTORY}/" "s3://${FRONTEND_BUCKET_NAME}/" \
-          --delete \
-          --exclude "index.html" \
-          --exclude "assets/*" \
-          --cache-control "public,max-age=300,must-revalidate"
-      - |
-        if [[ -d "${BUILD_DIRECTORY}/assets" ]]; then
-          aws s3 sync "${BUILD_DIRECTORY}/assets/" "s3://${FRONTEND_BUCKET_NAME}/assets/" \
+        else
+          BUILD_DIRECTORY="${CODEBUILD_SRC_DIR}/${FRONTEND_DIRECTORY}/${FRONTEND_OUTPUT_DIRECTORY}"
+          test -f "${BUILD_DIRECTORY}/index.html"
+          aws s3 sync "${BUILD_DIRECTORY}/" "s3://${FRONTEND_BUCKET_NAME}/" \
             --delete \
-            --cache-control "public,max-age=31536000,immutable"
+            --exclude "index.html" \
+            --exclude "assets/*" \
+            --cache-control "public,max-age=300,must-revalidate"
+          if [[ -d "${BUILD_DIRECTORY}/assets" ]]; then
+            aws s3 sync "${BUILD_DIRECTORY}/assets/" "s3://${FRONTEND_BUCKET_NAME}/assets/" \
+              --delete \
+              --cache-control "public,max-age=31536000,immutable"
+          fi
+          aws s3 cp "${BUILD_DIRECTORY}/index.html" "s3://${FRONTEND_BUCKET_NAME}/index.html" \
+            --content-type "text/html; charset=utf-8" \
+            --cache-control "no-cache,no-store,must-revalidate"
+          aws cloudfront create-invalidation \
+            --distribution-id "${CLOUDFRONT_DISTRIBUTION_ID}" \
+            --paths "/*"
         fi
-      - |
-        aws s3 cp "${BUILD_DIRECTORY}/index.html" "s3://${FRONTEND_BUCKET_NAME}/index.html" \
-          --content-type "text/html; charset=utf-8" \
-          --cache-control "no-cache,no-store,must-revalidate"
-      - |
-        aws cloudfront create-invalidation \
-          --distribution-id "${CLOUDFRONT_DISTRIBUTION_ID}" \
-          --paths "/*"
