@@ -184,6 +184,7 @@ def submit_jumper_result():
     raw = {
         "score": data.get("score", data.get("final_score")),
         "coins": data.get("coins", data.get("coins_earned")),
+        "game_coin_balance": data.get("game_coin_balance"),
         "level": data.get("level", data.get("level_played")),
         "level_name": data.get("level_name"),
         "completion_time": data.get("completion_time"),
@@ -198,6 +199,16 @@ def submit_jumper_result():
         return jsonify({"error": "score must be non-negative"}), 400
     if raw["coins"] < 0:
         return jsonify({"error": "coins must be non-negative"}), 400
+    if raw["game_coin_balance"] is not None:
+        if (
+            isinstance(raw["game_coin_balance"], bool)
+            or not isinstance(raw["game_coin_balance"], int)
+        ):
+            return jsonify({"error": "game_coin_balance must be an integer"}), 400
+        if raw["game_coin_balance"] < 0:
+            return jsonify(
+                {"error": "game_coin_balance must be non-negative"}
+            ), 400
     if raw["level"] <= 0:
         return jsonify({"error": "level must be positive"}), 400
     if raw["level_name"] is None:
@@ -288,7 +299,13 @@ def submit_jumper_result():
     stats.total_runs += 1
     stats.highest_score = max(stats.highest_score, raw["score"])
     stats.highest_level = max(stats.highest_level, raw["level"])
-    stats.coin_balance += raw["coins"]
+    if (
+        raw["game_coin_balance"] is not None
+        and stats.leaderboard_resets == 0
+    ):
+        stats.coin_balance = raw["game_coin_balance"]
+    else:
+        stats.coin_balance += raw["coins"]
     if raw["completed"]:
         stats.courses_completed += 1
         stats.last_completed_level_name = raw["level_name"]

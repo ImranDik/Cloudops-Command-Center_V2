@@ -5,8 +5,12 @@
   const COMPLETION_MESSAGE = "jumper:course-completed";
   const ACKNOWLEDGEMENT_MESSAGE = "jumper:result-ack";
   const GAME_SAVE_KEY = "war-grounds-save";
-  const observedPanels = new WeakSet();
+  const processedPanels = new WeakSet();
+  const panelRetryTimers = new WeakMap();
+  const panelRetryCounts = new WeakMap();
   const pendingAcknowledgements = new Map();
+  const MAX_PANEL_READ_ATTEMPTS = 20;
+  const MAX_PARENT_SEND_ATTEMPTS = 5;
   let runStartCoinBalance = readGameCoinBalance();
 
   function readGameCoinBalance() {
@@ -46,6 +50,11 @@
 
     const seconds = Number.parseFloat(normalized);
     return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+  }
+
+  function levelNumber(levelName) {
+    const match = String(levelName).match(/\blevel\s*(\d+)\b/i);
+    return match ? Math.max(1, parseInteger(match[1])) : 1;
   }
 
   function resultEntries(panel) {
@@ -92,16 +101,35 @@
 
   function buildResult(panel) {
     const entries = resultEntries(panel);
-    const levelName = valueFor(entries, "level played");
-    const completionTime = parseCompletionTime(valueFor(entries, "time"));
+    const levelName =
+      valueFor(entries, "level played")
+      || valueFor(entries, "course")
+      || valueFor(entries, "map");
+    const completionTime = parseCompletionTime(
+      valueFor(entries, "time")
+      || valueFor(entries, "time taken to do course")
+      || valueFor(entries, "survived"),
+    );
     const finalScore = parseInteger(
       valueFor(entries, "final score") || valueFor(entries, "reward points"),
     );
-    const gameCoinBalance = parseInteger(valueFor(entries, "coin balance"));
-    const displayedCoins = valueFor(entries, "coins");
-    const coinsEarned = displayedCoins
-      ? parseInteger(displayedCoins)
-      : Math.max(0, gameCoinBalance - runStartCoinBalance);
+    const displayedBalance = valueFor(entries, "coin balance");
+    const gameCoinBalance = displayedBalance
+      ? parseInteger(displayedBalance)
+      : readGameCoinBalance();
+    const displayedRewardPoints = valueFor(entries, "reward points");
+    const displayedCoins =
+      valueFor(entries, "coins")
+      || valueFor(entries, "coins collected");
+    const balanceIncrease = Math.max(
+      0,
+      gameCoinBalance - runStartCoinBalance,
+    );
+    const coinsEarned = displayedRewardPoints
+      ? parseInteger(displayedRewardPoints)
+      : balanceIncrease > 0
+        ? balanceIncrease
+        : parseInteger(displayedCoins);
 
     if (!levelName || completionTime === null) {
       return null;
@@ -109,7 +137,7 @@
 
     return {
       client_result_id: resultId(),
-      level_played: 1,
+      level_played: levelNumber(levelName),
       level_name: levelName,
       completion_time: Number(completionTime.toFixed(3)),
       final_score: finalScore,
@@ -198,30 +226,93 @@
     }
   }
 
-  function reportCompletion(panel) {
-    if (observedPanels.has(panel)) {
+  function clearPendingAcknowledgement(clientResultId) {
+    const pending = pendingAcknowledgements.get(clientResultId);
+    if (!pending) {
+      return null;
+    }
+
+    if (pending.timer !== null) {
+      window.clearTimeout(pending.timer);
+    }
+    pendingAcknowledgements.delete(clientResultId);
+    return pending;
+  }
+
+  function sendResultToParent(clientResultId) {
+    const pending = pendingAcknowledgements.get(clientResultId);
+    if (!pending) {
       return;
     }
-    observedPanels.add(panel);
 
-    const result = buildResult(panel);
-    if (!result) {
+    pending.attempts += 1;
+    window.parent.postMessage(
+      {
+        source: GAME_SOURCE,
+        type: COMPLETION_MESSAGE,
+        result: pending.result,
+      },
+      parentOrigin(),
+    );
+
+    if (pending.attempts < MAX_PARENT_SEND_ATTEMPTS) {
+      pending.timer = window.setTimeout(
+        () => sendResultToParent(clientResultId),
+        1500,
+      );
+    } else {
+      pending.timer = null;
+      setStatus(
+        pending.panel,
+        "GameOps did not acknowledge this run. Keep this result open and retry from the launcher.",
+        "error",
+      );
+    }
+  }
+
+  function schedulePanelRetry(panel) {
+    if (
+      processedPanels.has(panel)
+      || panelRetryTimers.has(panel)
+    ) {
+      return;
+    }
+
+    const attempts = panelRetryCounts.get(panel) || 0;
+    if (attempts >= MAX_PANEL_READ_ATTEMPTS) {
       setStatus(panel, "This result could not be read by GameOps.", "error");
       return;
     }
 
+    panelRetryCounts.set(panel, attempts + 1);
+    const timer = window.setTimeout(() => {
+      panelRetryTimers.delete(panel);
+      reportCompletion(panel);
+    }, 100);
+    panelRetryTimers.set(panel, timer);
+  }
+
+  function reportCompletion(panel) {
+    if (processedPanels.has(panel)) {
+      return;
+    }
+
+    const result = buildResult(panel);
+    if (!result) {
+      schedulePanelRetry(panel);
+      return;
+    }
+
+    processedPanels.add(panel);
     if (window.parent !== window) {
-      const origin = parentOrigin();
-      pendingAcknowledgements.set(result.client_result_id, panel);
+      pendingAcknowledgements.set(result.client_result_id, {
+        panel,
+        result,
+        attempts: 0,
+        timer: null,
+      });
       setStatus(panel, "Saving this run to GameOps analytics...", "saving");
-      window.parent.postMessage(
-        {
-          source: GAME_SOURCE,
-          type: COMPLETION_MESSAGE,
-          result,
-        },
-        origin,
-      );
+      sendResultToParent(result.client_result_id);
       return;
     }
 
@@ -245,16 +336,17 @@
       return;
     }
 
-    const panel = pendingAcknowledgements.get(event.data.client_result_id);
-    if (!panel) {
+    const pending = clearPendingAcknowledgement(
+      event.data.client_result_id,
+    );
+    if (!pending) {
       return;
     }
 
-    pendingAcknowledgements.delete(event.data.client_result_id);
     if (event.data.ok) {
       runStartCoinBalance = readGameCoinBalance();
       setStatus(
-        panel,
+        pending.panel,
         event.data.leaderboard_reset
           ? "Saved. You reached #1, so your coin ladder balance reset."
           : "Saved to GameOps analytics.",
@@ -262,7 +354,7 @@
       );
     } else {
       setStatus(
-        panel,
+        pending.panel,
         event.data.error
           ? `GameOps could not save this run: ${event.data.error}`
           : "GameOps could not save this run.",
@@ -273,6 +365,7 @@
 
   new MutationObserver(scanForCompletion).observe(document.documentElement, {
     childList: true,
+    characterData: true,
     subtree: true,
   });
   scanForCompletion();

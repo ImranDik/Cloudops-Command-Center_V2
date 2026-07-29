@@ -100,6 +100,7 @@ function JumperAnalyticsPage() {
   const playerStats = analytics.player;
   const currentPlayer = analytics.current_player;
   const leaderboard = analytics.leaderboard;
+  const latestRun = analytics.recent_runs[0] ?? null;
 
   return (
     <div className="jumper-analytics-page">
@@ -151,26 +152,27 @@ function JumperAnalyticsPage() {
 
       <section className="jumper-analytics-metric-grid">
         <MetricCard
-          label="Final Score"
-          value={playerStats.highest_score.toLocaleString()}
-          detail="Current personal score"
+          label="Latest Final Score"
+          value={(latestRun?.score ?? 0).toLocaleString()}
+          detail="Most recently completed run"
         />
 
         <MetricCard
-          label="Best Completion Time"
+          label="Latest Completion Time"
           value={formatCompletionTime(
-            playerStats.best_completion_time,
+            latestRun?.completion_time ?? null,
           )}
-          detail="Fastest recorded course"
+          detail="Time from the embedded game"
         />
 
         <MetricCard
           label="Last Level Completed"
           value={
-            playerStats.last_completed_level_name
+            latestRun?.level_name
+            ?? playerStats.last_completed_level_name
             ?? "No completed course"
           }
-          detail="Actual Jumper 3D course name"
+          detail="Most recent Jumper 3D course"
         />
 
         <MetricCard
@@ -302,7 +304,8 @@ function JumperAnalyticsPage() {
           <PositionStat
             label="Last course"
             value={
-              currentPlayer.last_completed_level_name
+              latestRun?.level_name
+              ?? currentPlayer.last_completed_level_name
               ?? "None yet"
             }
           />
@@ -310,13 +313,13 @@ function JumperAnalyticsPage() {
           <PositionStat
             label="Time"
             value={formatCompletionTime(
-              currentPlayer.best_completion_time,
+              latestRun?.completion_time ?? null,
             )}
           />
 
           <PositionStat
             label="Score"
-            value={currentPlayer.highest_score.toLocaleString()}
+            value={(latestRun?.score ?? 0).toLocaleString()}
           />
 
           <PositionStat

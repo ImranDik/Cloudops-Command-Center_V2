@@ -603,3 +603,60 @@ def test_jumper_coin_ladder_live_level_names_idempotency_and_rank_one_reset(
     assert reached_number_one_again["leaderboard_reset"]["triggered"] is True
     assert reached_number_one_again["player"]["leaderboard_resets"] == 2
     assert reached_number_one_again["player_rank"] == 3
+
+
+def test_jumper_uses_embedded_game_coin_balance(client, headers):
+    first = client.post(
+        "/jumper/results",
+        headers=headers("ranked_a"),
+        json={
+            "client_result_id": "embedded-balance-0001",
+            "score": 225,
+            "coins": 7,
+            "game_coin_balance": 42,
+            "level": 2,
+            "level_name": "Cloud Factory",
+            "completion_time": 31.75,
+            "completed": True,
+        },
+    )
+    assert first.status_code == 200
+    assert first.get_json()["player"]["coin_balance"] == 42
+
+    second = client.post(
+        "/jumper/results",
+        headers=headers("ranked_a"),
+        json={
+            "client_result_id": "embedded-balance-0002",
+            "score": 180,
+            "coins": 3,
+            "game_coin_balance": 45,
+            "level": 3,
+            "level_name": "Sky Temple",
+            "completion_time": 40.5,
+            "completed": True,
+        },
+    )
+    assert second.status_code == 200
+    second_payload = second.get_json()
+    assert second_payload["player"]["coin_balance"] == 45
+    assert second_payload["recent_runs"][0]["level_name"] == "Sky Temple"
+    assert second_payload["recent_runs"][0]["score"] == 180
+    assert second_payload["recent_runs"][0]["completion_time"] == 40.5
+
+    invalid = client.post(
+        "/jumper/results",
+        headers=headers("ranked_a"),
+        json={
+            "score": 100,
+            "coins": 1,
+            "game_coin_balance": "46",
+            "level": 1,
+            "completion_time": 10,
+            "completed": True,
+        },
+    )
+    assert invalid.status_code == 400
+    assert invalid.get_json()["error"] == (
+        "game_coin_balance must be an integer"
+    )
