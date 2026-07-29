@@ -52,17 +52,22 @@ phases:
         if [[ "${BUILD_MODE}" != "build" ]]; then
           echo "Backend test mode completed; no image was pushed."
           printf '[]\n' > imagedefinitions.json
-          exit 0
         fi
-      - docker push "${IMAGE_URI}"
-      - docker push "${ECR_REPOSITORY_URI}:${DEPLOY_ENVIRONMENT}"
       - |
-        if [[ "${DEPLOY_ENVIRONMENT}" != "prod" ]]; then
+        if [[ "${BUILD_MODE}" == "build" ]]; then
+          docker push "${IMAGE_URI}"
+          docker push "${ECR_REPOSITORY_URI}:${DEPLOY_ENVIRONMENT}"
+        fi
+      - |
+        if [[ "${BUILD_MODE}" == "build" && "${DEPLOY_ENVIRONMENT}" != "prod" ]]; then
           docker push "${ECR_REPOSITORY_URI}:latest"
         fi
-      - printf '[{"name":"%s","imageUri":"%s"}]\n' "${ECS_CONTAINER_NAME}" "${IMAGE_URI}" > imagedefinitions.json
       - |
-        if [[ "${RUN_DATABASE_MIGRATIONS}" == "true" ]]; then
+        if [[ "${BUILD_MODE}" == "build" ]]; then
+          printf '[{"name":"%s","imageUri":"%s"}]\n' "${ECS_CONTAINER_NAME}" "${IMAGE_URI}" > imagedefinitions.json
+        fi
+      - |
+        if [[ "${BUILD_MODE}" == "build" && "${RUN_DATABASE_MIGRATIONS}" == "true" ]]; then
           NETWORK_CONFIGURATION="awsvpcConfiguration={subnets=[${PRIVATE_SUBNET_IDS}],securityGroups=[${ECS_TASK_SECURITY_GROUP_ID}],assignPublicIp=DISABLED}"
           MIGRATION_TASK_ARN="$(
             aws ecs run-task \
