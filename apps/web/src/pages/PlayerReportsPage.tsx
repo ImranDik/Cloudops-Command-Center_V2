@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import "./PlayerReportsPage.css";
+import { isAdministrator, normalizeRole } from "../utils/roles";
 
 type ReportStatus =
   | "open"
@@ -252,8 +253,22 @@ function formatLabel(value: string) {
 }
 
 export default function PlayerReportsPage() {
+  const storedUser = localStorage.getItem("current_user");
+  const currentUser = storedUser
+    ? (JSON.parse(storedUser) as { username?: string; role?: string })
+    : null;
+  const currentRole = normalizeRole(currentUser?.role);
+  const canModerate = isAdministrator(currentRole);
   const [reports, setReports] = useState<PlayerReport[]>(initialReports);
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
+  const [showCreateReport, setShowCreateReport] = useState(false);
+  const [reportDraft, setReportDraft] = useState({
+    player: "",
+    platform: "Web",
+    category: "Cheating",
+    severity: "medium" as ReportSeverity,
+    description: "",
+  });
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -333,7 +348,7 @@ export default function PlayerReportsPage() {
   }
 
   function changeStatus(status: ReportStatus) {
-    if (!selectedReport) return;
+    if (!selectedReport || !canModerate) return;
 
     const timelineEntry: ReportTimelineEvent = {
       id: Date.now(),
@@ -348,7 +363,7 @@ export default function PlayerReportsPage() {
   }
 
   function assignModerator(assignedTo: string) {
-    if (!selectedReport) return;
+    if (!selectedReport || !canModerate) return;
 
     const timelineEntry: ReportTimelineEvent = {
       id: Date.now(),
@@ -373,6 +388,54 @@ export default function PlayerReportsPage() {
     setCategoryFilter("all");
   }
 
+  function createReport(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nextNumber =
+      Math.max(
+        ...reports.map((report) => Number(report.id.replace(/\D/g, "")) || 0),
+        1000,
+      ) + 1;
+    const report: PlayerReport = {
+      id: `PR-${nextNumber}`,
+      player: reportDraft.player.trim(),
+      reportedBy: currentUser?.username || "Demo user",
+      game: "Jumper 3D",
+      platform: reportDraft.platform,
+      category: reportDraft.category,
+      severity: reportDraft.severity,
+      status: "open",
+      assignedTo: "Unassigned",
+      createdAt: "Just now",
+      description: reportDraft.description.trim(),
+      gameVersion: "Live demo",
+      internalNotes: "",
+      accountAgeDays: 0,
+      previousReports: 0,
+      warnings: 0,
+      temporaryBans: 0,
+      permanentBans: 0,
+      trustScore: 100,
+      attachments: [],
+      timeline: [
+        {
+          id: Date.now(),
+          title: "Report submitted",
+          time: "Just now",
+        },
+      ],
+    };
+    setReports((current) => [report, ...current]);
+    setSelectedReportId(report.id);
+    setShowCreateReport(false);
+    setReportDraft({
+      player: "",
+      platform: "Web",
+      category: "Cheating",
+      severity: "medium",
+      description: "",
+    });
+  }
+
   return (
     <div className="player-reports-page">
       <header className="player-reports-header">
@@ -387,11 +450,99 @@ export default function PlayerReportsPage() {
         <button
           className="primary-button"
           type="button"
-          onClick={() => window.alert("Create report form will be added next.")}
+          onClick={() => setShowCreateReport(true)}
         >
           Create report
         </button>
       </header>
+
+      {showCreateReport && (
+        <form className="report-create-panel" onSubmit={createReport}>
+          <div className="report-create-heading">
+            <div>
+              <strong>Create player report</strong>
+              <span>Submitted as {currentUser?.username || "Demo user"}</span>
+            </div>
+            <button type="button" onClick={() => setShowCreateReport(false)}>
+              Cancel
+            </button>
+          </div>
+          <label>
+            Player name
+            <input
+              required
+              value={reportDraft.player}
+              onChange={(event) =>
+                setReportDraft({ ...reportDraft, player: event.target.value })
+              }
+            />
+          </label>
+          <label>
+            Platform
+            <select
+              value={reportDraft.platform}
+              onChange={(event) =>
+                setReportDraft({ ...reportDraft, platform: event.target.value })
+              }
+            >
+              <option>Web</option>
+              <option>Steam</option>
+              <option>PlayStation</option>
+              <option>Xbox</option>
+            </select>
+          </label>
+          <label>
+            Category
+            <select
+              value={reportDraft.category}
+              onChange={(event) =>
+                setReportDraft({ ...reportDraft, category: event.target.value })
+              }
+            >
+              <option>Cheating</option>
+              <option>Toxicity</option>
+              <option>Exploit</option>
+              <option>Harassment</option>
+              <option>Griefing</option>
+              <option>Other</option>
+            </select>
+          </label>
+          <label>
+            Severity
+            <select
+              value={reportDraft.severity}
+              onChange={(event) =>
+                setReportDraft({
+                  ...reportDraft,
+                  severity: event.target.value as ReportSeverity,
+                })
+              }
+            >
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+          </label>
+          <label className="report-create-description">
+            Description
+            <textarea
+              required
+              rows={4}
+              value={reportDraft.description}
+              onChange={(event) =>
+                setReportDraft({
+                  ...reportDraft,
+                  description: event.target.value,
+                })
+              }
+            />
+          </label>
+          <button className="primary-button" type="submit">
+            Submit report
+          </button>
+        </form>
+      )}
 
       <section className="report-metrics">
         <MetricCard label="Total reports" value={metrics.total} />
@@ -641,7 +792,8 @@ export default function PlayerReportsPage() {
               </div>
             </section>
 
-            <section className="drawer-section">
+            {canModerate ? (
+              <section className="drawer-section">
               <h3>Moderation controls</h3>
 
               <div className="drawer-controls-grid">
@@ -733,7 +885,17 @@ export default function PlayerReportsPage() {
                   Resolve report
                 </button>
               </div>
-            </section>
+              </section>
+            ) : (
+              <section className="drawer-section">
+                <h3>Read-only report</h3>
+                <p>
+                  Your {currentRole} role can create reports but cannot change
+                  moderation status, assignments, notes, warnings, or account
+                  actions.
+                </p>
+              </section>
+            )}
 
             <section className="drawer-section">
               <h3>Player history</h3>

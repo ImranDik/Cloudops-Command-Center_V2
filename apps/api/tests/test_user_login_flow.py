@@ -56,3 +56,46 @@ def test_signup_rejects_weak_password():
 
     with app.app_context():
         assert User.query.filter_by(username=username).first() is None
+
+
+def test_signup_accepts_each_demo_role():
+    created_usernames = []
+
+    try:
+        for role in ("user", "admin", "viewer", "engineer"):
+            suffix = uuid4().hex[:10]
+            username = f"{role}_{suffix}"
+            created_usernames.append(username)
+            response = app.test_client().post(
+                "/signup",
+                json={
+                    "username": username,
+                    "email": f"{username}@example.com",
+                    "password": f"Cloud meadow {suffix} sunrise",
+                    "role": role,
+                },
+            )
+            assert response.status_code == 201
+            assert response.get_json()["user"]["role"] == role
+    finally:
+        with app.app_context():
+            User.query.filter(User.username.in_(created_usernames)).delete(
+                synchronize_session=False
+            )
+            db.session.commit()
+
+
+def test_signup_rejects_unknown_role():
+    suffix = uuid4().hex[:10]
+    response = app.test_client().post(
+        "/signup",
+        json={
+            "username": f"invalid_{suffix}",
+            "email": f"invalid_{suffix}@example.com",
+            "password": f"Cloud meadow {suffix} sunrise",
+            "role": "superuser",
+        },
+    )
+
+    assert response.status_code == 400
+    assert "valid demo role" in response.get_json()["error"]

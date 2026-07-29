@@ -6,6 +6,8 @@ import {
 } from "react-router-dom";
 
 import "./GameLauncherLayout.css";
+import type { AppRole } from "../../utils/roles";
+import { isViewer } from "../../utils/roles";
 
 const launcherSections = [
   {
@@ -44,8 +46,13 @@ const pageLabels: Record<string, string> = {
   "/gameops/game-launcher/analytics": "Analytics",
 };
 
-function GameLauncherLayout() {
+function GameLauncherLayout({
+  currentUserRole = "viewer",
+}: {
+  currentUserRole?: AppRole;
+}) {
   const location = useLocation();
+  const viewerOnly = isViewer(currentUserRole);
 
   const currentPage =
     pageLabels[location.pathname] ?? "Play Jumper 3D";
@@ -63,7 +70,9 @@ function GameLauncherLayout() {
         </div>
 
         <nav className="jumper-launcher-navigation">
-          {launcherSections.map((section) => (
+          {launcherSections
+            .filter((section) => !viewerOnly || section.end)
+            .map((section) => (
             <NavLink
               key={section.path}
               to={section.path}
@@ -76,7 +85,7 @@ function GameLauncherLayout() {
             >
               {section.label}
             </NavLink>
-          ))}
+            ))}
         </nav>
 
         <div className="jumper-launcher-status">
@@ -94,11 +103,20 @@ function GameLauncherLayout() {
           className="jumper-launcher-breadcrumbs"
           aria-label="Breadcrumb"
         >
-          <Link to="/dashboard">Dashboard</Link>
-          <span>/</span>
+          {viewerOnly ? (
+            <>
+              <span>Viewer demo</span>
+              <span>/</span>
+            </>
+          ) : (
+            <>
+              <Link to="/dashboard">Dashboard</Link>
+              <span>/</span>
 
-          <Link to="/gameops">GameOps</Link>
-          <span>/</span>
+              <Link to="/gameops">GameOps</Link>
+              <span>/</span>
+            </>
+          )}
 
           {location.pathname === "/gameops/game-launcher" ? (
             <span aria-current="page">Game Launcher</span>

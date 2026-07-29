@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import create_access_token
 
 from .services.auth_service import authenticate_user
-from .services.user_service import create_user_record
+from .services.user_service import VALID_USER_ROLES, create_user_record
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -51,17 +51,23 @@ def signup():
     username = data.get("username", "").strip()
     email = data.get("email", "").strip().lower()
     password = data.get("password", "")
+    role = str(data.get("role", "user")).strip().lower()
 
     if not username or not email or not password:
         return jsonify({
             "error": "Username, email and password are required"
         }), 400
 
+    if role not in VALID_USER_ROLES:
+        return jsonify({
+            "error": "Choose a valid demo role: user, admin, viewer, or engineer"
+        }), 400
+
     user, error = create_user_record(
         username=username,
         email=email,
         password=password,
-        role="user"
+        role=role
     )
 
     if error:
