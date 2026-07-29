@@ -4,6 +4,7 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
 } from "react-router-dom";
 
 import Layout from "./components/Layout";
@@ -44,6 +45,41 @@ import GameSupportPage from "./pages/GameLauncher/GameSupportPage";
 import { getAppSettings } from "./services/settingsStorage";
 
 import type { User } from "./types/user";
+import { isViewer } from "./utils/roles";
+
+type ProtectedLayoutProps = {
+  token: string;
+  currentUser: User | null;
+  onLogout: () => void;
+};
+
+function ProtectedLayout({
+  token,
+  currentUser,
+  onLogout,
+}: ProtectedLayoutProps) {
+  const location = useLocation();
+
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (
+    isViewer(currentUser?.role) &&
+    location.pathname !== "/game-launcher" &&
+    location.pathname !== "/gameops/game-launcher"
+  ) {
+    return <Navigate to="/gameops/game-launcher" replace />;
+  }
+
+  return (
+    <Layout
+      currentUserName={currentUser?.username || "admin"}
+      currentUserRole={currentUser?.role}
+      onLogout={onLogout}
+    />
+  );
+}
 
 function App() {
   const savedUser = localStorage.getItem("current_user");
@@ -95,16 +131,6 @@ function App() {
     setCurrentUser(null);
   }
 
-  function protectedPage(
-    page: React.ReactNode,
-  ) {
-    return token ? (
-      page
-    ) : (
-      <Navigate to="/login" replace />
-    );
-  }
-
   return (
     <BrowserRouter>
       <Routes>
@@ -137,14 +163,13 @@ function App() {
         />
 
         <Route
-          element={protectedPage(
-            <Layout
-              currentUserName={
-                currentUser?.username || "admin"
-              }
+          element={
+            <ProtectedLayout
+              token={token}
+              currentUser={currentUser}
               onLogout={handleLogout}
-            />,
-          )}
+            />
+          }
         >
           <Route
             path="/dashboard"
@@ -255,7 +280,11 @@ function App() {
 
           <Route
             path="/gameops/game-launcher"
-            element={<GameLauncherLayout />}
+            element={
+              <GameLauncherLayout
+                currentUserRole={currentUser?.role}
+              />
+            }
           >
             <Route
               index

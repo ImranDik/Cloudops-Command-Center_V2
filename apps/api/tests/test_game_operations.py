@@ -29,6 +29,7 @@ def app():
         db.create_all()
         for username, role in (
             ("viewer", "viewer"),
+            ("user", "user"),
             ("moderator", "moderator"),
             ("engineer", "engineer"),
             ("admin", "admin"),
@@ -86,9 +87,24 @@ def test_game_routes_require_authentication(client):
 def test_player_report_creation_filtering_permissions_and_notes(
     client, app, headers
 ):
+    assert (
+        client.post(
+            "/game/player-reports",
+            headers=headers("viewer"),
+            json={
+                "reported_player": "TargetPlayer",
+                "category": "cheating",
+                "severity": "high",
+                "reason": "Suspicious aim",
+                "description": "Repeated impossible aim corrections.",
+            },
+        ).status_code
+        == 403
+    )
+
     response = client.post(
         "/game/player-reports",
-        headers=headers("viewer"),
+        headers=headers("user"),
         json={
             "reported_player": "TargetPlayer",
             "reporter": "spoofed-name",
@@ -102,19 +118,19 @@ def test_player_report_creation_filtering_permissions_and_notes(
     )
     assert response.status_code == 201
     report = response.get_json()
-    assert report["reporter"]["username"] == "viewer"
+    assert report["reporter"]["username"] == "user"
     assert report["report_number"] == "PR-000001"
 
     filtered = client.get(
         "/game/player-reports?search=target&severity=high&category=cheating",
-        headers=headers("viewer"),
+        headers=headers("user"),
     )
     assert filtered.status_code == 200
     assert filtered.get_json()["pagination"]["total"] == 1
 
     forbidden = client.put(
         f"/game/player-reports/{report['id']}",
-        headers=headers("viewer"),
+        headers=headers("user"),
         json={"status": "investigating"},
     )
     assert forbidden.status_code == 403
@@ -148,7 +164,7 @@ def test_player_report_creation_filtering_permissions_and_notes(
     )
     assert note.status_code == 201
     viewer_details = client.get(
-        f"/game/player-reports/{report['id']}", headers=headers("viewer")
+        f"/game/player-reports/{report['id']}", headers=headers("user")
     )
     assert "notes" not in viewer_details.get_json()
 

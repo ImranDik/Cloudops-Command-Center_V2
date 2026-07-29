@@ -2,14 +2,18 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { getAppSettings } from "../services/settingsStorage";
 import type { AppSettings } from "../types/settings";
+import type { AppRole } from "../utils/roles";
+import { isViewer, ROLE_LABELS } from "../utils/roles";
 
 type LayoutProps = {
   currentUserName?: string;
+  currentUserRole?: AppRole;
   onLogout: () => void;
 };
 
 export default function Layout({
   currentUserName = "admin",
+  currentUserRole = "viewer",
   onLogout,
 }: LayoutProps) {
   const location = useLocation();
@@ -54,6 +58,7 @@ export default function Layout({
     "CloudOps Command Center";
 
   const features = settings.administration;
+  const viewerOnly = isViewer(currentUserRole);
 
   const navStyle = ({ isActive }: { isActive: boolean }) => ({
     display: "block",
@@ -129,6 +134,8 @@ export default function Layout({
           <span>
             Welcome{" "}
             {settings.account.displayName || currentUserName}
+            {" · "}
+            {ROLE_LABELS[currentUserRole]}
           </span>
 
           <button
@@ -160,6 +167,21 @@ export default function Layout({
             width: collapsed ? "112px" : "270px",
           }}
         >
+          {viewerOnly ? (
+            <>
+              <div style={viewerNoticeStyle}>
+                <strong>Viewer mode</strong>
+                <span>Game access only</span>
+              </div>
+              <NavLink
+                to="/gameops/game-launcher"
+                style={gameNavStyle}
+              >
+                {collapsed ? "Play" : "Play Jumper 3D"}
+              </NavLink>
+            </>
+          ) : (
+            <>
           <button
             type="button"
             style={sectionButtonStyle}
@@ -380,6 +402,8 @@ export default function Layout({
               )}
             </div>
           )}
+            </>
+          )}
         </aside>
 
         <main
@@ -486,4 +510,15 @@ const maintenanceStyle = {
   borderBottom: "1px solid #fcd34d",
   fontWeight: 700,
   textAlign: "center" as const,
+};
+
+const viewerNoticeStyle = {
+  display: "flex",
+  flexDirection: "column" as const,
+  gap: "4px",
+  padding: "12px",
+  borderRadius: "calc(var(--app-radius) - 4px)",
+  background: "rgba(255,255,255,0.1)",
+  color: "#ffffff",
+  fontSize: "12px",
 };

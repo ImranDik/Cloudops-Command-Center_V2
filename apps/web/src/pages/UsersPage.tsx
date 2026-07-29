@@ -13,6 +13,7 @@ import {
   passwordPolicySummary,
   validatePassword,
 } from "../utils/passwordPolicy";
+import { isAdministrator } from "../utils/roles";
 
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
@@ -36,7 +37,7 @@ export default function UsersPage() {
 
   const savedUser = localStorage.getItem("current_user");
   const currentUser = savedUser ? JSON.parse(savedUser) : null;
-  const isAdmin = currentUser?.role?.toLowerCase() === "admin";
+  const isAdmin = isAdministrator(currentUser?.role);
 
   async function loadUsers() {
     try {

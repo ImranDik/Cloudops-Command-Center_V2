@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 
-from .decorators.roles import admin_required
+from .decorators.roles import admin_required, roles_required
 from .services.user_service import (
     create_user_record,
     get_all_users,
@@ -67,6 +67,7 @@ def get_current_user():
 
 @users_bp.get("/users/<int:user_id>")
 @jwt_required()
+@roles_required("admin", "engineer", "user")
 def get_user(user_id):
     user = get_user_by_id(user_id)
 
@@ -84,6 +85,8 @@ def get_user(user_id):
     }), 200
 
 @users_bp.get("/users")
+@jwt_required()
+@roles_required("admin", "engineer", "user")
 def list_users():
     users = get_all_users()
 

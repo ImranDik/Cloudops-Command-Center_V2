@@ -6,6 +6,12 @@ import {
   passwordPolicySummary,
   validatePassword,
 } from "../utils/passwordPolicy";
+import {
+  APP_ROLES,
+  ROLE_DESCRIPTIONS,
+  ROLE_LABELS,
+  type AppRole,
+} from "../utils/roles";
 
 export default function SignupPage() {
   const navigate = useNavigate();
@@ -13,6 +19,7 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [role, setRole] = useState<AppRole>("user");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -49,7 +56,7 @@ export default function SignupPage() {
 
     setLoading(true);
     try {
-      await signup(cleanUsername, cleanEmail, password);
+      await signup(cleanUsername, cleanEmail, password, role);
       navigate("/login", {
         state: {
           message: "Account created successfully. You can now sign in.",
@@ -104,6 +111,22 @@ export default function SignupPage() {
         <p style={{ marginTop: 0, color: "#64748b" }}>
           Sign up for CloudOps Command Center
         </p>
+
+        <div
+          style={{
+            marginBottom: "18px",
+            padding: "12px",
+            borderRadius: "8px",
+            background: "#eff6ff",
+            color: "#1e3a8a",
+            fontSize: "13px",
+            lineHeight: 1.45,
+          }}
+        >
+          <strong>Live demo:</strong> role selection is enabled so each access
+          level can be demonstrated. In production, an administrator should
+          assign privileged roles.
+        </div>
 
         {error && (
           <div
@@ -188,6 +211,32 @@ export default function SignupPage() {
           required
           style={{ ...fieldStyle, marginBottom: "20px" }}
         />
+
+        <label htmlFor="role" style={{ display: "block", marginBottom: "6px" }}>
+          Account role
+        </label>
+        <select
+          id="role"
+          value={role}
+          onChange={(event) => setRole(event.target.value as AppRole)}
+          style={{ ...fieldStyle, marginBottom: "8px", background: "#ffffff" }}
+        >
+          {APP_ROLES.map((roleOption) => (
+            <option key={roleOption} value={roleOption}>
+              {ROLE_LABELS[roleOption]}
+            </option>
+          ))}
+        </select>
+        <p
+          style={{
+            margin: "0 0 20px",
+            color: "#475569",
+            fontSize: "13px",
+            lineHeight: 1.45,
+          }}
+        >
+          {ROLE_DESCRIPTIONS[role]}
+        </p>
 
         <button
           type="submit"

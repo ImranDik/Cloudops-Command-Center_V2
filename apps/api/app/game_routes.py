@@ -49,7 +49,7 @@ DETECTION_SEVERITIES = {"low", "medium", "high", "critical"}
 ACCOUNT_ACTIONS = {"warning", "temporary_suspension", "permanent_ban"}
 SUPPORT_STATUSES = {"open", "in_progress", "waiting_on_player", "resolved", "closed"}
 SUPPORT_PRIORITIES = {"low", "medium", "high", "critical"}
-PRIVILEGED_MODERATION_ROLES = {"admin", "moderator"}
+PRIVILEGED_MODERATION_ROLES = {"admin", "engineer", "moderator"}
 OPERATIONS_ROLES = {"admin", "engineer"}
 
 
@@ -163,6 +163,7 @@ def _user_id(value, *, required=False):
 
 @game_bp.get("/player-reports")
 @jwt_required()
+@roles_required("admin", "engineer", "moderator", "user")
 def list_player_reports():
     page, per_page, error = _pagination()
     if error:
@@ -172,6 +173,8 @@ def list_player_reports():
         return jsonify({"error": error}), 400
 
     query = PlayerReport.query.join(PlayerReport.reporter)
+    if _is_role("user"):
+        query = query.filter(PlayerReport.reporter_id == _current_user().id)
     search = request.args.get("search", "").strip()
     status = request.args.get("status", "").strip().lower()
     severity = request.args.get("severity", "").strip().lower()
@@ -217,6 +220,7 @@ def list_player_reports():
 
 @game_bp.post("/player-reports")
 @jwt_required()
+@roles_required("admin", "engineer", "moderator", "user")
 def create_player_report():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -275,18 +279,21 @@ def create_player_report():
 
 @game_bp.get("/player-reports/<int:report_id>")
 @jwt_required()
+@roles_required("admin", "engineer", "moderator", "user")
 def get_player_report(report_id):
     report = db.session.get(PlayerReport, report_id)
     if report is None:
         return jsonify({"error": "Player report not found"}), 404
+    if _is_role("user") and report.reporter_id != _current_user().id:
+        return jsonify({"error": "You can only view your own reports"}), 403
     return jsonify(
-        report.to_dict(include_notes=_is_role("admin", "moderator"))
+        report.to_dict(include_notes=_is_role("admin", "engineer", "moderator"))
     ), 200
 
 
 @game_bp.put("/player-reports/<int:report_id>")
 @jwt_required()
-@roles_required("admin", "moderator")
+@roles_required("admin", "engineer", "moderator")
 def update_player_report(report_id):
     report = db.session.get(PlayerReport, report_id)
     if report is None:
@@ -332,7 +339,7 @@ def update_player_report(report_id):
 
 @game_bp.post("/player-reports/<int:report_id>/notes")
 @jwt_required()
-@roles_required("admin", "moderator")
+@roles_required("admin", "engineer", "moderator")
 def add_player_report_note(report_id):
     report = db.session.get(PlayerReport, report_id)
     if report is None:

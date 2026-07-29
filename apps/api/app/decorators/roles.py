@@ -3,15 +3,17 @@ from functools import wraps
 from flask import jsonify
 from flask_jwt_extended import get_jwt
 
+ADMIN_ROLES = {"admin", "engineer"}
+
 
 def admin_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
         claims = get_jwt()
 
-        if claims.get("role") != "admin":
+        if claims.get("role") not in ADMIN_ROLES:
             return jsonify({
-                "error": "Admin access required"
+                "error": "Admin or engineer access required"
             }), 403
 
         return fn(*args, **kwargs)

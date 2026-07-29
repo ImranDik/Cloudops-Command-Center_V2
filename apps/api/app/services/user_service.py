@@ -6,6 +6,8 @@ from ..extensions import db
 from ..models import User
 from .password_policy import validate_password
 
+VALID_USER_ROLES = {"user", "admin", "viewer", "engineer"}
+
 
 def get_all_users():
     return User.query.all()
@@ -21,6 +23,10 @@ def user_exists(username, email):
 
 
 def create_user_record(username, email, password, role="viewer"):
+    role = str(role).strip().lower()
+    if role not in VALID_USER_ROLES:
+        return None, "Invalid role. Choose user, admin, viewer, or engineer"
+
     normalized_password, password_error = validate_password(
         password,
         username,
@@ -62,7 +68,10 @@ def update_user(user_id, data):
         user.email = data["email"]
 
     if "role" in data:
-        user.role = data["role"]
+        role = str(data["role"]).strip().lower()
+        if role not in VALID_USER_ROLES:
+            return None, "Invalid role. Choose user, admin, viewer, or engineer"
+        user.role = role
 
     if "password" in data:
         normalized_password, password_error = validate_password(
