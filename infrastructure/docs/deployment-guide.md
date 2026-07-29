@@ -237,7 +237,10 @@ Publish the game:
 The publisher reads `FrontendBucketName` and `CloudFrontDistributionId` from
 the stack outputs, rebases the compiled game from `/assets/` to
 `/game/assets/`, downloads the Draco decoder into `/game/draco/`, uploads the
-files, writes `/game/game-manifest.json`, and invalidates `/game/*`.
+files, injects the CloudOps gameplay telemetry bridge, writes
+`/game/game-manifest.json`, and invalidates `/game/*`. The bridge reads the
+real Jumper completion screen and submits the level name, elapsed time, final
+score, and earned coins through the signed-in launcher.
 
 ### 4. Verify in the AWS console and browser
 
@@ -249,6 +252,9 @@ files, writes `/game/game-manifest.json`, and invalidates `/game/*`.
 3. Open the application, sign in, then choose **GameOps → Game Launcher**.
 4. The game should load in the page. Use **Open in new tab** for a separate
    browser tab.
+5. Complete a course and confirm the game says **Saved to GameOps analytics**.
+6. Open the Game Launcher **Analytics** page and confirm the real course name,
+   time, score, coins, and leaderboard rank are present.
 
 ## Deleting safely
 

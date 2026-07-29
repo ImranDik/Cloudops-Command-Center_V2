@@ -532,9 +532,8 @@ class JumperPlayerStats(db.Model):
     __table_args__ = (
         db.Index(
             "ix_jumper_leaderboard",
-            "highest_score",
-            "highest_level",
-            "best_completion_time",
+            "coin_balance",
+            "leaderboard_reset_at",
         ),
     )
 
@@ -547,9 +546,12 @@ class JumperPlayerStats(db.Model):
     highest_score = db.Column(db.Integer, nullable=False, default=0)
     coin_balance = db.Column(db.Integer, nullable=False, default=0)
     highest_level = db.Column(db.Integer, nullable=False, default=1)
+    last_completed_level_name = db.Column(db.String(120), nullable=True)
     best_completion_time = db.Column(db.Float, nullable=True)
     total_completion_time = db.Column(db.Float, nullable=False, default=0)
     best_achieved_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    leaderboard_resets = db.Column(db.Integer, nullable=False, default=0)
+    leaderboard_reset_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at = db.Column(
         db.DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
@@ -580,9 +582,12 @@ class JumperPlayerStats(db.Model):
             "highest_score": self.highest_score,
             "coin_balance": self.coin_balance,
             "highest_level": self.highest_level,
+            "last_completed_level_name": self.last_completed_level_name,
             "best_completion_time": self.best_completion_time,
             "average_completion_time": average_time,
             "best_achieved_at": iso_utc(self.best_achieved_at),
+            "leaderboard_resets": self.leaderboard_resets,
+            "leaderboard_reset_at": iso_utc(self.leaderboard_reset_at),
         }
 
 
@@ -591,6 +596,12 @@ class JumperRun(db.Model):
     __table_args__ = (
         db.Index("ix_jumper_runs_user_occurred", "user_id", "occurred_at"),
         db.Index("ix_jumper_runs_score_level", "score", "level"),
+        db.Index(
+            "uq_jumper_run_user_client_result",
+            "user_id",
+            "client_result_id",
+            unique=True,
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -601,8 +612,10 @@ class JumperRun(db.Model):
     score = db.Column(db.Integer, nullable=False)
     coins = db.Column(db.Integer, nullable=False)
     level = db.Column(db.Integer, nullable=False)
+    level_name = db.Column(db.String(120), nullable=False)
     completion_time = db.Column(db.Float, nullable=False)
     completed = db.Column(db.Boolean, nullable=False)
+    client_result_id = db.Column(db.String(100), nullable=True)
     occurred_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
 
     user = db.relationship("User")
@@ -614,7 +627,9 @@ class JumperRun(db.Model):
             "score": self.score,
             "coins": self.coins,
             "level": self.level,
+            "level_name": self.level_name,
             "completion_time": self.completion_time,
             "completed": self.completed,
+            "client_result_id": self.client_result_id,
             "occurred_at": iso_utc(self.occurred_at),
         }

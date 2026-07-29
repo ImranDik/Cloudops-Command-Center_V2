@@ -129,19 +129,19 @@ const gameOpsFaqGroups: FaqGroup[] = [
         id: "gameops-analytics",
         question: "What information appears on the Analytics page?",
         answer:
-          "Analytics shows the logged-in player's highest level, best completion time, highest score, coin balance, completed courses, and current leaderboard rank.",
+          "Analytics shows the logged-in player's actual last completed course name, best completion time, highest score, coin balance, completed courses, number-one resets, and current leaderboard rank.",
       },
       {
         id: "gameops-result",
         question: "How are completed-course results saved?",
         answer:
-          "A completed result is submitted to the authenticated CloudOps API. Personal bests are updated when appropriate, earned coins are added, and completed courses increase by one.",
+          "The published Jumper 3D build reports its real completion screen values to the authenticated CloudOps API. The course name, time, final score, and earned coins are saved once using a unique run identifier.",
       },
       {
         id: "gameops-ranking",
         question: "Why can my leaderboard rank change?",
         answer:
-          "Players are ranked by highest score, then fastest completion time, then highest level. Saving a better course result recalculates the leaderboard immediately.",
+          "Players are ranked by coin balance. Earned coins move you up the ladder; when you reach number one, your ladder balance resets to zero and you return to the bottom to start the next climb.",
       },
     ],
   },

@@ -489,6 +489,7 @@ def test_jumper_result_validation_persistence_and_deterministic_leaderboard(
                 "score": 100,
                 "coins": 5,
                 "level": 3,
+                "level_name": "Volcanic Isolation",
                 "completion_time": completion_time,
                 "completed": True,
             },
@@ -500,9 +501,89 @@ def test_jumper_result_validation_persistence_and_deterministic_leaderboard(
     assert refreshed.status_code == 200
     assert refreshed.get_json()["player"]["total_runs"] == 1
     assert refreshed.get_json()["recent_runs"][0]["score"] == 100
+    assert (
+        refreshed.get_json()["recent_runs"][0]["level_name"]
+        == "Volcanic Isolation"
+    )
 
     leaderboard = client.get(
         "/jumper/leaderboard", headers=headers("ranked_a")
     ).get_json()["items"]
     ranked_names = [item["username"] for item in leaderboard[:3]]
-    assert ranked_names == ["ranked_b", "ranked_c", "ranked_a"]
+    assert ranked_names == ["ranked_a", "ranked_b", "ranked_c"]
+
+
+def test_jumper_coin_ladder_live_level_names_idempotency_and_rank_one_reset(
+    client, headers
+):
+    def submit(username, result_id, coins, level_name, score=100):
+        return client.post(
+            "/jumper/results",
+            headers=headers(username),
+            json={
+                "client_result_id": result_id,
+                "score": score,
+                "coins": coins,
+                "level": 1,
+                "level_name": level_name,
+                "completion_time": 42.125,
+                "completed": True,
+            },
+        )
+
+    assert submit("ranked_b", "run-b-0001", 20, "Foundry Run").status_code == 200
+    assert submit("ranked_c", "run-c-0001", 10, "Ice Cavern").status_code == 200
+
+    climbed = submit("ranked_a", "run-a-0001", 15, "Volcanic Isolation")
+    assert climbed.status_code == 200
+    climbed_payload = climbed.get_json()
+    assert climbed_payload["player"]["coin_balance"] == 15
+    assert climbed_payload["player"]["last_completed_level_name"] == (
+        "Volcanic Isolation"
+    )
+    assert climbed_payload["player_rank"] == 2
+    assert climbed_payload["leaderboard_reset"]["triggered"] is False
+
+    reached_number_one = submit(
+        "ranked_a",
+        "run-a-0002",
+        6,
+        "Cloud Factory",
+        score=250,
+    )
+    assert reached_number_one.status_code == 200
+    reset_payload = reached_number_one.get_json()
+    assert reset_payload["leaderboard_reset"] == {
+        "triggered": True,
+        "previous_coin_balance": 21,
+        "reset_count": 1,
+    }
+    assert reset_payload["player"]["coin_balance"] == 0
+    assert reset_payload["player"]["leaderboard_resets"] == 1
+    assert reset_payload["player"]["last_completed_level_name"] == "Cloud Factory"
+    assert reset_payload["player_rank"] == 3
+
+    duplicate = submit(
+        "ranked_a",
+        "run-a-0002",
+        6,
+        "Cloud Factory",
+        score=250,
+    )
+    duplicate_payload = duplicate.get_json()
+    assert duplicate.status_code == 200
+    assert duplicate_payload["duplicate"] is True
+    assert duplicate_payload["player"]["coin_balance"] == 0
+    assert duplicate_payload["player"]["total_runs"] == 2
+    assert duplicate_payload["player"]["leaderboard_resets"] == 1
+
+    reached_number_one_again = submit(
+        "ranked_a",
+        "run-a-0003",
+        21,
+        "Sky Temple",
+        score=300,
+    ).get_json()
+    assert reached_number_one_again["leaderboard_reset"]["triggered"] is True
+    assert reached_number_one_again["player"]["leaderboard_resets"] == 2
+    assert reached_number_one_again["player_rank"] == 3

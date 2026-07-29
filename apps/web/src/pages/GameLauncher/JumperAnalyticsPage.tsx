@@ -6,7 +6,6 @@ import {
 
 import {
   getJumperAnalytics,
-  submitJumperResult,
   type JumperAnalyticsResponse,
 } from "../../api/jumperAnalyticsApi";
 
@@ -51,11 +50,12 @@ function JumperAnalyticsPage() {
     useState<JumperAnalyticsResponse | null>(null);
 
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
   const loadAnalytics = useCallback(async () => {
     try {
+      setRefreshing(true);
       setError("");
 
       const response = await getJumperAnalytics();
@@ -69,58 +69,13 @@ function JumperAnalyticsPage() {
       );
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
     void loadAnalytics();
   }, [loadAnalytics]);
-
-  const simulateCompletedCourse = async () => {
-    if (!analytics) {
-      return;
-    }
-
-    try {
-      setSubmitting(true);
-      setError("");
-
-      const previousStats = analytics.player;
-
-      const response = await submitJumperResult({
-        level_played:
-          previousStats.highest_level + 1,
-
-        completion_time:
-          previousStats.best_completion_time === null
-            ? 180
-            : Math.max(
-                30,
-                Number(
-                  (
-                    previousStats.best_completion_time -
-                    5.25
-                  ).toFixed(3),
-                ),
-              ),
-
-        final_score:
-          previousStats.highest_score + 4250,
-
-        coins_earned: 125,
-      });
-
-      setAnalytics(response);
-    } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Failed to submit Jumper 3D result.",
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   if (loading) {
     return (
@@ -157,20 +112,18 @@ function JumperAnalyticsPage() {
           <h1>Analytics</h1>
 
           <p>
-            Track course completion times, level progress, scores,
-            coin balances, and leaderboard position.
+            Real completed runs from Jumper 3D update the course name,
+            completion time, score, coins, and coin-ranked leaderboard.
           </p>
         </div>
 
         <button
           type="button"
           className="jumper-analytics-primary-button"
-          onClick={simulateCompletedCourse}
-          disabled={submitting}
+          onClick={() => void loadAnalytics()}
+          disabled={refreshing}
         >
-          {submitting
-            ? "Saving Course..."
-            : "Simulate Completed Course"}
+          {refreshing ? "Refreshing..." : "Refresh Analytics"}
         </button>
       </section>
 
@@ -212,9 +165,12 @@ function JumperAnalyticsPage() {
         />
 
         <MetricCard
-          label="Level Played"
-          value={`Level ${playerStats.highest_level}`}
-          detail="Highest completed course"
+          label="Last Level Completed"
+          value={
+            playerStats.last_completed_level_name
+            ?? "No completed course"
+          }
+          detail="Actual Jumper 3D course name"
         />
 
         <MetricCard
@@ -228,6 +184,12 @@ function JumperAnalyticsPage() {
           value={playerStats.courses_completed.toLocaleString()}
           detail="Completed parkour runs"
         />
+
+        <MetricCard
+          label="Number-One Resets"
+          value={playerStats.leaderboard_resets.toLocaleString()}
+          detail="Times you reached the top of the coin ladder"
+        />
       </section>
 
       <section className="jumper-analytics-panel">
@@ -237,7 +199,7 @@ function JumperAnalyticsPage() {
               Global rankings
             </span>
 
-            <h2>Top 100 Players</h2>
+            <h2>Top 100 Coin Balances</h2>
           </div>
 
           <span className="jumper-analytics-player-count">
@@ -251,7 +213,7 @@ function JumperAnalyticsPage() {
               <tr>
                 <th>Rank</th>
                 <th>Player</th>
-                <th>Level Played</th>
+                <th>Last Level Completed</th>
                 <th>Completion Time</th>
                 <th>Final Score</th>
                 <th>Coin Balance</th>
@@ -292,7 +254,10 @@ function JumperAnalyticsPage() {
                     </div>
                   </td>
 
-                  <td>Level {player.highest_level}</td>
+                  <td>
+                    {player.last_completed_level_name
+                      ?? "No completed course"}
+                  </td>
 
                   <td>
                     {formatCompletionTime(
@@ -323,8 +288,8 @@ function JumperAnalyticsPage() {
           <h2>{currentPlayer.username}</h2>
 
           <p>
-            This panel stays visible even when your row is outside the
-            visible part of the leaderboard.
+            Rankings use coin balance. Reaching #1 resets your balance
+            to zero and places you at the bottom to begin another climb.
           </p>
         </div>
 
@@ -335,8 +300,11 @@ function JumperAnalyticsPage() {
           />
 
           <PositionStat
-            label="Level"
-            value={`${currentPlayer.highest_level}`}
+            label="Last course"
+            value={
+              currentPlayer.last_completed_level_name
+              ?? "None yet"
+            }
           />
 
           <PositionStat
@@ -354,6 +322,11 @@ function JumperAnalyticsPage() {
           <PositionStat
             label="Coins"
             value={currentPlayer.coin_balance.toLocaleString()}
+          />
+
+          <PositionStat
+            label="#1 resets"
+            value={currentPlayer.leaderboard_resets.toLocaleString()}
           />
         </div>
       </section>

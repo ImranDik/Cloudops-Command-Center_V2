@@ -1,4 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Link } from "react-router-dom";
+
+import {
+  submitJumperResult,
+  type SubmitJumperResultInput,
+} from "../../api/jumperAnalyticsApi";
 
 import "./PlayGamePage.css";
 
@@ -11,6 +23,20 @@ type GameManifest = {
 
 type GameAvailability = "checking" | "ready" | "unavailable";
 type LauncherState = "idle" | "loading" | "ready" | "unavailable";
+type ResultNotice = {
+  state: "saving" | "success" | "error";
+  message: string;
+};
+
+type JumperCourseResult = SubmitJumperResultInput & {
+  game_coin_balance: number;
+};
+
+type JumperCompletionMessage = {
+  source: "jumper-3d";
+  type: "jumper:course-completed";
+  result: JumperCourseResult;
+};
 
 const configuredGameBasePath =
   import.meta.env.VITE_JUMPER_GAME_BASE_PATH ?? "/game";
@@ -33,6 +59,41 @@ function isGameManifest(value: unknown): value is GameManifest {
   );
 }
 
+function isJumperCompletionMessage(
+  value: unknown,
+): value is JumperCompletionMessage {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const message = value as Partial<JumperCompletionMessage>;
+  const result = message.result as Partial<JumperCourseResult> | undefined;
+
+  return (
+    message.source === "jumper-3d"
+    && message.type === "jumper:course-completed"
+    && !!result
+    && typeof result.client_result_id === "string"
+    && result.client_result_id.length > 0
+    && typeof result.level_name === "string"
+    && result.level_name.trim().length > 0
+    && Number.isInteger(result.level_played)
+    && Number.isFinite(result.completion_time)
+    && (result.completion_time ?? 0) > 0
+    && Number.isInteger(result.final_score)
+    && (result.final_score ?? -1) >= 0
+    && Number.isInteger(result.coins_earned)
+    && (result.coins_earned ?? -1) >= 0
+    && result.completed === true
+  );
+}
+
+function formatRunTime(totalSeconds: number) {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toFixed(3).padStart(6, "0")}`;
+}
+
 function PlayGamePage() {
   const [availability, setAvailability] =
     useState<GameAvailability>("checking");
@@ -42,10 +103,17 @@ function PlayGamePage() {
     useState<LauncherState>("idle");
   const [isExpanded, setIsExpanded] = useState(false);
   const [frameKey, setFrameKey] = useState(0);
+  const [resultNotice, setResultNotice] = useState<ResultNotice | null>(null);
+  const gameFrameRef = useRef<HTMLIFrameElement>(null);
+  const processedResultIds = useRef(new Set<string>());
 
   const gameUrl = useMemo(
     () => manifest?.entryPoint || defaultGameUrl,
     [manifest],
+  );
+  const gameOrigin = useMemo(
+    () => new URL(gameUrl, window.location.href).origin,
+    [gameUrl],
   );
 
   const checkGame = useCallback(async (signal?: AbortSignal) => {
@@ -91,6 +159,86 @@ function PlayGamePage() {
 
     return () => controller.abort();
   }, [checkGame]);
+
+  useEffect(() => {
+    function acknowledgeResult(
+      resultId: string,
+      acknowledgement: {
+        ok: boolean;
+        leaderboard_reset?: boolean;
+        error?: string;
+      },
+    ) {
+      const target = gameFrameRef.current?.contentWindow;
+      if (!target) {
+        return;
+      }
+
+      target.postMessage(
+        {
+          source: "cloudops-command-center",
+          type: "jumper:result-ack",
+          client_result_id: resultId,
+          ...acknowledgement,
+        },
+        gameOrigin,
+      );
+    }
+
+    function handleGameMessage(event: MessageEvent<unknown>) {
+      if (
+        event.origin !== gameOrigin
+        || event.source !== gameFrameRef.current?.contentWindow
+        || !isJumperCompletionMessage(event.data)
+      ) {
+        return;
+      }
+
+      const result = event.data.result;
+      if (processedResultIds.current.has(result.client_result_id)) {
+        return;
+      }
+      processedResultIds.current.add(result.client_result_id);
+
+      setResultNotice({
+        state: "saving",
+        message: `Saving ${result.level_name} to GameOps analytics...`,
+      });
+
+      void submitJumperResult(result)
+        .then((analytics) => {
+          const reset = analytics.leaderboard_reset?.triggered === true;
+          setResultNotice({
+            state: "success",
+            message: reset
+              ? `Saved ${result.level_name}: ${result.coins_earned} coins, ${formatRunTime(result.completion_time)}, score ${result.final_score.toLocaleString()}. You reached #1, so your coin balance reset and you moved to the bottom.`
+              : `Saved ${result.level_name}: ${result.coins_earned} coins, ${formatRunTime(result.completion_time)}, score ${result.final_score.toLocaleString()}. Your leaderboard rank is now #${analytics.current_player.rank}.`,
+          });
+          acknowledgeResult(result.client_result_id, {
+            ok: true,
+            leaderboard_reset: reset,
+          });
+        })
+        .catch((error: unknown) => {
+          processedResultIds.current.delete(result.client_result_id);
+          const message =
+            error instanceof Error
+              ? error.message
+              : "The run could not be saved.";
+          setResultNotice({
+            state: "error",
+            message,
+          });
+          acknowledgeResult(result.client_result_id, {
+            ok: false,
+            error: message,
+          });
+        });
+    }
+
+    window.addEventListener("message", handleGameMessage);
+    return () => window.removeEventListener("message", handleGameMessage);
+  }, [gameOrigin]);
 
   const gameLoaded =
     launcherState === "loading" || launcherState === "ready";
@@ -214,6 +362,29 @@ function PlayGamePage() {
         </article>
       </section>
 
+      {resultNotice && (
+        <section
+          className={`jumper-result-notice jumper-result-notice-${resultNotice.state}`}
+          aria-live="polite"
+        >
+          <div>
+            <strong>
+              {resultNotice.state === "saving"
+                ? "Saving completed run"
+                : resultNotice.state === "success"
+                  ? "Analytics updated"
+                  : "Analytics update failed"}
+            </strong>
+            <span>{resultNotice.message}</span>
+          </div>
+          {resultNotice.state === "success" && (
+            <Link to="/gameops/game-launcher/analytics">
+              View analytics and leaderboard
+            </Link>
+          )}
+        </section>
+      )}
+
       <section
         className={`jumper-game-shell${isExpanded ? " is-expanded" : ""}`}
       >
@@ -259,6 +430,7 @@ function PlayGamePage() {
             )}
 
             <iframe
+              ref={gameFrameRef}
               key={frameKey}
               src={gameUrl}
               title="Jumper 3D browser game"
