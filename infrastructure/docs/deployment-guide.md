@@ -136,6 +136,98 @@ aws cloudformation create-change-set \
 - Update source stacks before dependent stacks when an export changes.
 - Watch ECS circuit-breaker events, target health, alarms, and logs.
 
+## Publishing the Jumper 3D game
+
+The Jumper build is approximately 1 GiB and must not be committed to this
+repository. It is published under `/game/` in the existing private frontend S3
+bucket and served by the existing CloudFront distribution.
+
+Before publishing, merge the launcher changes and let the frontend pipeline
+finish. The frontend buildspec deliberately excludes `game/*` from its root
+`--delete`, so later dashboard deployments preserve the game.
+
+### 1. Update the frontend CloudFormation stack
+
+The game uses a Web Worker and WebAssembly for 3D model decoding. In the AWS
+console:
+
+1. Open **CloudFormation** in **Asia Pacific (Sydney) / ap-southeast-2**.
+2. Open the `cloudops-command-center-dev-frontend` stack.
+3. Choose **Update → Replace current template**.
+4. Upload `infrastructure/frontend/frontend.yaml` from this repository.
+5. On **Specify stack details**, keep every existing value except
+   **ContentSecurityPolicy**. Replace that field with the value from
+   `infrastructure/parameters/dev/frontend.json`. This explicit change is
+   required because CloudFormation otherwise preserves the parameter's old
+   value during an update.
+6. Choose **Next** through the remaining pages, review the change set, and
+   submit the update.
+7. Wait for `UPDATE_COMPLETE`.
+
+### 2. Recover the game build from the local backup branch
+
+Keep the old OneDrive repository until this export succeeds. From PowerShell,
+run these commands from the clean repository root:
+
+```powershell
+$oldRepository = "C:\Users\ImranDik\OneDrive - LEAP\Documents\cloudops-command-center_V2"
+$gameExport = "C:\Users\ImranDik\Downloads\jumper-game-recovered"
+
+.\infrastructure\scripts\export-jumper-game.ps1 `
+  -SourceRepository $oldRepository `
+  -DestinationDirectory $gameExport
+```
+
+The deployable folder will be:
+
+```text
+C:\Users\ImranDik\Downloads\jumper-game-recovered\dist
+```
+
+The export script refuses to write into a non-empty destination. If that folder
+already exists, choose a new empty folder instead of deleting files
+automatically.
+
+### 3. Publish the recovered build
+
+Install AWS CLI v2 and sign in to the account that owns the frontend stack.
+The identity needs permission to read CloudFormation stack outputs, synchronize
+objects in the frontend bucket, and create a CloudFront invalidation.
+
+Preview the operation without changing AWS:
+
+```powershell
+.\infrastructure\scripts\publish-jumper-game.ps1 `
+  -GameBuildDirectory "$gameExport\dist" `
+  -FrontendStackName "cloudops-command-center-dev-frontend" `
+  -WhatIf
+```
+
+Publish the game:
+
+```powershell
+.\infrastructure\scripts\publish-jumper-game.ps1 `
+  -GameBuildDirectory "$gameExport\dist" `
+  -FrontendStackName "cloudops-command-center-dev-frontend" `
+  -Version "dev-2026-07-29"
+```
+
+The publisher reads `FrontendBucketName` and `CloudFrontDistributionId` from
+the stack outputs, rebases the compiled game from `/assets/` to
+`/game/assets/`, downloads the Draco decoder into `/game/draco/`, uploads the
+files, writes `/game/game-manifest.json`, and invalidates `/game/*`.
+
+### 4. Verify in the AWS console and browser
+
+1. Open **CloudFormation → Stacks →
+   cloudops-command-center-dev-frontend → Outputs** and copy
+   `ApplicationUrl`.
+2. Open `<ApplicationUrl>/game/game-manifest.json`. It should show
+   `"name": "Jumper 3D"`.
+3. Open the application, sign in, then choose **GameOps → Game Launcher**.
+4. The game should load in the page. Use **Open full screen** for a separate
+   browser tab.
+
 ## Deleting safely
 
 Follow the reverse order in
