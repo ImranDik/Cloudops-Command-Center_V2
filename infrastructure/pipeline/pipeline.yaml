@@ -1,0 +1,584 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Parameterized CloudOps GitHub CodePipeline for one environment. It validates
+  infrastructure, runs backend/frontend checks, builds and migrates the backend,
+  deploys ECS, publishes Vite assets, and invalidates CloudFront.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Project and environment
+        Parameters:
+          - ProjectName
+          - Environment
+          - Owner
+          - CostCentre
+      - Label:
+          default: GitHub source
+        Parameters:
+          - GitHubOwner
+          - GitHubRepository
+          - BranchName
+      - Label:
+          default: Pipeline controls
+        Parameters:
+          - EnableInfrastructureValidation
+          - EnableManualApproval
+          - ExecutionMode
+          - CodeBuildComputeType
+          - BuildLogRetentionDays
+      - Label:
+          default: Repository paths
+        Parameters:
+          - BackendDirectory
+          - FrontendDirectory
+          - FrontendOutputDirectory
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: cloudops-command-center
+    MinLength: 3
+    MaxLength: 23
+    AllowedPattern: "^[a-z][a-z0-9-]*[a-z0-9]$"
+  Environment:
+    Type: String
+    AllowedValues: [dev, test, prod]
+  Owner:
+    Type: String
+    Default: CloudOps
+    MinLength: 2
+    MaxLength: 64
+  CostCentre:
+    Type: String
+    Default: REPLACE_WITH_COST_CENTRE
+    MinLength: 2
+    MaxLength: 64
+  GitHubOwner:
+    Type: String
+    MinLength: 1
+    MaxLength: 100
+    AllowedPattern: "^[A-Za-z0-9_.-]+$"
+  GitHubRepository:
+    Type: String
+    MinLength: 1
+    MaxLength: 100
+    AllowedPattern: "^[A-Za-z0-9_.-]+$"
+  BranchName:
+    Type: String
+    MinLength: 1
+    MaxLength: 255
+    AllowedPattern: "^[A-Za-z0-9._/-]+$"
+  EnableInfrastructureValidation:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+  EnableManualApproval:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  ExecutionMode:
+    Type: String
+    Default: SUPERSEDED
+    AllowedValues: [SUPERSEDED, QUEUED, PARALLEL]
+  CodeBuildComputeType:
+    Type: String
+    Default: BUILD_GENERAL1_SMALL
+    AllowedValues:
+      - BUILD_GENERAL1_SMALL
+      - BUILD_GENERAL1_MEDIUM
+      - BUILD_GENERAL1_LARGE
+  BuildLogRetentionDays:
+    Type: Number
+    Default: 30
+    AllowedValues: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]
+  BackendDirectory:
+    Type: String
+    Default: apps/api
+    MinLength: 1
+    MaxLength: 255
+    AllowedPattern: "^[A-Za-z0-9_./-]+$"
+  FrontendDirectory:
+    Type: String
+    Default: apps/web
+    MinLength: 1
+    MaxLength: 255
+    AllowedPattern: "^[A-Za-z0-9_./-]+$"
+  FrontendOutputDirectory:
+    Type: String
+    Default: dist
+    MinLength: 1
+    MaxLength: 64
+    AllowedPattern: "^[A-Za-z0-9_./-]+$"
+
+Conditions:
+  RunInfrastructureValidation: !Equals [!Ref EnableInfrastructureValidation, "true"]
+  RequireManualApproval: !Equals [!Ref EnableManualApproval, "true"]
+
+Resources:
+  BackendBuildLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/codebuild/${ProjectName}-${Environment}-backend"
+      KmsKeyId:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      RetentionInDays: !Ref BuildLogRetentionDays
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  FrontendBuildLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/codebuild/${ProjectName}-${Environment}-frontend"
+      KmsKeyId:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      RetentionInDays: !Ref BuildLogRetentionDays
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  InfrastructureValidationLogGroup:
+    Type: AWS::Logs::LogGroup
+    Condition: RunInfrastructureValidation
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/codebuild/${ProjectName}-${Environment}-infrastructure-validation"
+      KmsKeyId:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      RetentionInDays: !Ref BuildLogRetentionDays
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  BackendBuildProject:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-backend"
+      Description: Test, build, push, and migrate the existing Flask backend image.
+      ServiceRole:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-CodeBuildServiceRoleArn"
+      Source:
+        Type: CODEPIPELINE
+        BuildSpec: infrastructure/buildspecs/backend-buildspec.yml
+      Artifacts:
+        Type: CODEPIPELINE
+      Cache:
+        Type: LOCAL
+        Modes:
+          - LOCAL_DOCKER_LAYER_CACHE
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: !Ref CodeBuildComputeType
+        Image: aws/codebuild/standard:7.0
+        ImagePullCredentialsType: CODEBUILD
+        PrivilegedMode: true
+        EnvironmentVariables:
+          - Name: BUILD_MODE
+            Type: PLAINTEXT
+            Value: build
+          - Name: BACKEND_DIRECTORY
+            Type: PLAINTEXT
+            Value: !Ref BackendDirectory
+          - Name: DOCKERFILE_PATH
+            Type: PLAINTEXT
+            Value: !Sub "${BackendDirectory}/Dockerfile"
+          - Name: ECR_REPOSITORY_URI
+            Type: PLAINTEXT
+            Value:
+              Fn::ImportValue: !Sub "${ProjectName}-${Environment}-EcrRepositoryUri"
+          - Name: DEPLOY_ENVIRONMENT
+            Type: PLAINTEXT
+            Value: !Ref Environment
+          - Name: ECS_CONTAINER_NAME
+            Type: PLAINTEXT
+            Value: backend
+          - Name: ECS_CLUSTER_NAME
+            Type: PLAINTEXT
+            Value:
+              Fn::ImportValue: !Sub "${ProjectName}-${Environment}-EcsClusterName"
+          - Name: MIGRATION_TASK_DEFINITION_ARN
+            Type: PLAINTEXT
+            Value:
+              Fn::ImportValue: !Sub "${ProjectName}-${Environment}-MigrationTaskDefinitionArn"
+          - Name: PRIVATE_SUBNET_IDS
+            Type: PLAINTEXT
+            Value:
+              Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ApplicationSubnetIds"
+          - Name: ECS_TASK_SECURITY_GROUP_ID
+            Type: PLAINTEXT
+            Value:
+              Fn::ImportValue: !Sub "${ProjectName}-${Environment}-EcsTaskSecurityGroupId"
+          - Name: RUN_DATABASE_MIGRATIONS
+            Type: PLAINTEXT
+            Value: "true"
+      LogsConfig:
+        CloudWatchLogs:
+          Status: ENABLED
+          GroupName: !Ref BackendBuildLogGroup
+          StreamName: build
+      TimeoutInMinutes: 45
+      QueuedTimeoutInMinutes: 60
+      EncryptionKey:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  FrontendBuildProject:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-frontend"
+      Description: Lint, build, and deploy the existing Vite React frontend.
+      ServiceRole:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-CodeBuildServiceRoleArn"
+      Source:
+        Type: CODEPIPELINE
+        BuildSpec: infrastructure/buildspecs/frontend-buildspec.yml
+      Artifacts:
+        Type: CODEPIPELINE
+      Cache:
+        Type: LOCAL
+        Modes:
+          - LOCAL_SOURCE_CACHE
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: !Ref CodeBuildComputeType
+        Image: aws/codebuild/standard:7.0
+        ImagePullCredentialsType: CODEBUILD
+        PrivilegedMode: false
+        EnvironmentVariables:
+          - Name: BUILD_MODE
+            Type: PLAINTEXT
+            Value: deploy
+          - Name: FRONTEND_DIRECTORY
+            Type: PLAINTEXT
+            Value: !Ref FrontendDirectory
+          - Name: FRONTEND_OUTPUT_DIRECTORY
+            Type: PLAINTEXT
+            Value: !Ref FrontendOutputDirectory
+          - Name: FRONTEND_BUCKET_NAME
+            Type: PLAINTEXT
+            Value:
+              Fn::ImportValue: !Sub "${ProjectName}-${Environment}-FrontendBucketName"
+          - Name: CLOUDFRONT_DISTRIBUTION_ID
+            Type: PLAINTEXT
+            Value:
+              Fn::ImportValue: !Sub "${ProjectName}-${Environment}-CloudFrontDistributionId"
+          - Name: VITE_API_BASE_URL
+            Type: PLAINTEXT
+            Value: /api
+      LogsConfig:
+        CloudWatchLogs:
+          Status: ENABLED
+          GroupName: !Ref FrontendBuildLogGroup
+          StreamName: build
+      TimeoutInMinutes: 30
+      QueuedTimeoutInMinutes: 60
+      EncryptionKey:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  InfrastructureValidationProject:
+    Type: AWS::CodeBuild::Project
+    Condition: RunInfrastructureValidation
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-infrastructure-validation"
+      Description: Local-style syntax and cfn-lint checks; never deploys infrastructure.
+      ServiceRole:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-CodeBuildServiceRoleArn"
+      Source:
+        Type: CODEPIPELINE
+        BuildSpec: infrastructure/buildspecs/infrastructure-validation-buildspec.yml
+      Artifacts:
+        Type: CODEPIPELINE
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/standard:7.0
+        ImagePullCredentialsType: CODEBUILD
+        PrivilegedMode: false
+        EnvironmentVariables:
+          - Name: INFRASTRUCTURE_DIRECTORY
+            Type: PLAINTEXT
+            Value: infrastructure
+      LogsConfig:
+        CloudWatchLogs:
+          Status: ENABLED
+          GroupName: !Ref InfrastructureValidationLogGroup
+          StreamName: validation
+      TimeoutInMinutes: 15
+      QueuedTimeoutInMinutes: 30
+      EncryptionKey:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  ApplicationPipeline:
+    Type: AWS::CodePipeline::Pipeline
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}"
+      RoleArn:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-CodePipelineServiceRoleArn"
+      PipelineType: V2
+      ExecutionMode: !Ref ExecutionMode
+      RestartExecutionOnUpdate: false
+      ArtifactStore:
+        Type: S3
+        Location:
+          Fn::ImportValue: !Sub "${ProjectName}-${Environment}-PipelineArtifactsBucket"
+        EncryptionKey:
+          Type: KMS
+          Id:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      Stages:
+        - Name: Source
+          Actions:
+            - Name: GitHub
+              ActionTypeId:
+                Category: Source
+                Owner: AWS
+                Provider: CodeStarSourceConnection
+                Version: "1"
+              Configuration:
+                ConnectionArn:
+                  Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ConnectionArn"
+                FullRepositoryId: !Sub "${GitHubOwner}/${GitHubRepository}"
+                BranchName: !Ref BranchName
+                DetectChanges: true
+                OutputArtifactFormat: CODE_ZIP
+              OutputArtifacts:
+                - Name: SourceArtifact
+              RunOrder: 1
+        - !If
+          - RunInfrastructureValidation
+          - Name: Validate
+            Actions:
+              - Name: CloudFormationAndParameters
+                ActionTypeId:
+                  Category: Build
+                  Owner: AWS
+                  Provider: CodeBuild
+                  Version: "1"
+                Configuration:
+                  ProjectName: !Ref InfrastructureValidationProject
+                InputArtifacts:
+                  - Name: SourceArtifact
+                RunOrder: 1
+          - !Ref AWS::NoValue
+        - Name: Test
+          Actions:
+            - Name: BackendTests
+              ActionTypeId:
+                Category: Build
+                Owner: AWS
+                Provider: CodeBuild
+                Version: "1"
+              Configuration:
+                ProjectName: !Ref BackendBuildProject
+                EnvironmentVariables: >-
+                  [{"name":"BUILD_MODE","value":"test","type":"PLAINTEXT"}]
+              InputArtifacts:
+                - Name: SourceArtifact
+              RunOrder: 1
+            - Name: FrontendChecks
+              ActionTypeId:
+                Category: Build
+                Owner: AWS
+                Provider: CodeBuild
+                Version: "1"
+              Configuration:
+                ProjectName: !Ref FrontendBuildProject
+                EnvironmentVariables: >-
+                  [{"name":"BUILD_MODE","value":"test","type":"PLAINTEXT"}]
+              InputArtifacts:
+                - Name: SourceArtifact
+              RunOrder: 1
+        - !If
+          - RequireManualApproval
+          - Name: Approval
+            Actions:
+              - Name: ApproveRelease
+                ActionTypeId:
+                  Category: Approval
+                  Owner: AWS
+                  Provider: Manual
+                  Version: "1"
+                Configuration:
+                  CustomData: !Sub "Approve ${ProjectName} deployment to ${Environment}."
+                  NotificationArn:
+                    Fn::ImportValue: !Sub "${ProjectName}-${Environment}-OperationalNotificationTopicArn"
+                RunOrder: 1
+          - !Ref AWS::NoValue
+        - Name: BackendBuild
+          Actions:
+            - Name: BuildPushAndMigrate
+              ActionTypeId:
+                Category: Build
+                Owner: AWS
+                Provider: CodeBuild
+                Version: "1"
+              Configuration:
+                ProjectName: !Ref BackendBuildProject
+                EnvironmentVariables: >-
+                  [{"name":"BUILD_MODE","value":"build","type":"PLAINTEXT"}]
+              InputArtifacts:
+                - Name: SourceArtifact
+              OutputArtifacts:
+                - Name: BackendImageDefinitions
+              RunOrder: 1
+        - Name: BackendDeploy
+          Actions:
+            - Name: DeployEcsService
+              ActionTypeId:
+                Category: Deploy
+                Owner: AWS
+                Provider: ECS
+                Version: "1"
+              Configuration:
+                ClusterName:
+                  Fn::ImportValue: !Sub "${ProjectName}-${Environment}-EcsClusterName"
+                ServiceName:
+                  Fn::ImportValue: !Sub "${ProjectName}-${Environment}-EcsServiceName"
+                FileName: imagedefinitions.json
+                DeploymentTimeout: "15"
+              InputArtifacts:
+                - Name: BackendImageDefinitions
+              RunOrder: 1
+        - Name: FrontendDeploy
+          Actions:
+            - Name: BuildPublishAndInvalidate
+              ActionTypeId:
+                Category: Build
+                Owner: AWS
+                Provider: CodeBuild
+                Version: "1"
+              Configuration:
+                ProjectName: !Ref FrontendBuildProject
+                EnvironmentVariables: >-
+                  [{"name":"BUILD_MODE","value":"deploy","type":"PLAINTEXT"}]
+              InputArtifacts:
+                - Name: SourceArtifact
+              RunOrder: 1
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  PipelineFailureNotificationRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-pipeline-failure-notification"
+      Description: Send failed pipeline executions to the operations topic.
+      EventPattern:
+        source: [aws.codepipeline]
+        detail-type: [CodePipeline Pipeline Execution State Change]
+        detail:
+          pipeline: [!Ref ApplicationPipeline]
+          state: [FAILED]
+      State: ENABLED
+      Targets:
+        - Id: OperationsTopic
+          Arn:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-OperationalNotificationTopicArn"
+
+Outputs:
+  PipelineName:
+    Value: !Ref ApplicationPipeline
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-PipelineName"
+  PipelineArn:
+    Value: !Sub "arn:${AWS::Partition}:codepipeline:${AWS::Region}:${AWS::AccountId}:${ApplicationPipeline}"
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-PipelineArn"
+  BackendBuildProjectName:
+    Value: !Ref BackendBuildProject
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-BackendBuildProjectName"
+  FrontendBuildProjectName:
+    Value: !Ref FrontendBuildProject
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-FrontendBuildProjectName"
+  InfrastructureValidationProjectName:
+    Condition: RunInfrastructureValidation
+    Value: !Ref InfrastructureValidationProject
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-InfrastructureValidationProjectName"

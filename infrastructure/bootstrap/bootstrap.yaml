@@ -1,0 +1,628 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  CloudOps Command Center foundational artifact storage, encryption, and
+  deployment roles. Deploy once per environment before all other stacks.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Project and environment
+        Parameters:
+          - ProjectName
+          - Environment
+          - Owner
+          - CostCentre
+      - Label:
+          default: Source connection
+        Parameters:
+          - ConnectionArn
+      - Label:
+          default: Retention and role controls
+        Parameters:
+          - ArtifactRetentionDays
+          - NoncurrentVersionRetentionDays
+          - PermissionsBoundaryArn
+    ParameterLabels:
+      ConnectionArn:
+        default: Authorized GitHub CodeConnections ARN
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: cloudops-command-center
+    MinLength: 3
+    MaxLength: 23
+    AllowedPattern: "^[a-z][a-z0-9-]*[a-z0-9]$"
+    ConstraintDescription: Use 3-23 lowercase letters, numbers, and hyphens.
+  Environment:
+    Type: String
+    AllowedValues:
+      - dev
+      - test
+      - prod
+  Owner:
+    Type: String
+    Default: CloudOps
+    MinLength: 2
+    MaxLength: 64
+  CostCentre:
+    Type: String
+    Default: REPLACE_WITH_COST_CENTRE
+    MinLength: 2
+    MaxLength: 64
+  ConnectionArn:
+    Type: String
+    MinLength: 1
+    MaxLength: 256
+    AllowedPattern: "^(arn:[a-z0-9-]+:(codeconnections|codestar-connections):[a-z0-9-]+:[0-9]{12}:connection/[A-Za-z0-9-]+|REPLACE_WITH_CONNECTION_ARN)$"
+    ConstraintDescription: Supply an authorized CodeConnections ARN or the documented placeholder.
+  ArtifactRetentionDays:
+    Type: Number
+    Default: 90
+    MinValue: 7
+    MaxValue: 3650
+  NoncurrentVersionRetentionDays:
+    Type: Number
+    Default: 30
+    MinValue: 1
+    MaxValue: 3650
+  PermissionsBoundaryArn:
+    Type: String
+    Default: ""
+    MaxLength: 2048
+    AllowedPattern: "^$|^arn:[a-z0-9-]+:iam::[0-9]{12}:policy/.+$"
+    ConstraintDescription: Leave empty or supply an IAM managed-policy ARN.
+
+Conditions:
+  HasPermissionsBoundary: !Not [!Equals [!Ref PermissionsBoundaryArn, ""]]
+  IsProduction: !Equals [!Ref Environment, prod]
+
+Resources:
+  ArtifactKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: !Sub "${ProjectName}-${Environment} artifact and service encryption"
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EnableAccountIAM
+            Effect: Allow
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"
+            Action: "kms:*"
+            Resource: "*"
+          - Sid: AllowCloudWatchLogs
+            Effect: Allow
+            Principal:
+              Service: !Sub "logs.${AWS::Region}.${AWS::URLSuffix}"
+            Action:
+              - kms:Encrypt
+              - kms:Decrypt
+              - kms:ReEncrypt*
+              - kms:GenerateDataKey*
+              - kms:DescribeKey
+            Resource: "*"
+            Condition:
+              ArnLike:
+                "kms:EncryptionContext:aws:logs:arn": !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:*"
+          - Sid: AllowCloudTrail
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action:
+              - kms:GenerateDataKey*
+              - kms:DescribeKey
+            Resource: "*"
+            Condition:
+              StringEquals:
+                "aws:SourceAccount": !Ref AWS::AccountId
+              StringLike:
+                "kms:EncryptionContext:aws:cloudtrail:arn": !Sub "arn:${AWS::Partition}:cloudtrail:*:${AWS::AccountId}:trail/*"
+          - Sid: AllowRegionalServices
+            Effect: Allow
+            Principal:
+              Service:
+                - config.amazonaws.com
+                - sns.amazonaws.com
+            Action:
+              - kms:Decrypt
+              - kms:GenerateDataKey*
+              - kms:DescribeKey
+            Resource: "*"
+            Condition:
+              StringEquals:
+                "aws:SourceAccount": !Ref AWS::AccountId
+      PendingWindowInDays: !If [IsProduction, 30, 7]
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-artifacts"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  ArtifactKeyAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: !Sub "alias/${ProjectName}/${Environment}/artifacts"
+      TargetKeyId: !Ref ArtifactKey
+
+  CloudFormationArtifactsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${ProjectName}-${Environment}-${AWS::AccountId}-${AWS::Region}-cfn"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt ArtifactKey.Arn
+            BucketKeyEnabled: true
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireOldArtifacts
+            Status: Enabled
+            ExpirationInDays: !Ref ArtifactRetentionDays
+            NoncurrentVersionExpiration:
+              NoncurrentDays: !Ref NoncurrentVersionRetentionDays
+          - Id: AbortIncompleteMultipartUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  CloudFormationArtifactsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref CloudFormationArtifactsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt CloudFormationArtifactsBucket.Arn
+              - !Sub "${CloudFormationArtifactsBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": false
+
+  PipelineArtifactsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${ProjectName}-${Environment}-${AWS::AccountId}-${AWS::Region}-pipe"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt ArtifactKey.Arn
+            BucketKeyEnabled: true
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireOldPipelineArtifacts
+            Status: Enabled
+            ExpirationInDays: !Ref ArtifactRetentionDays
+            NoncurrentVersionExpiration:
+              NoncurrentDays: !Ref NoncurrentVersionRetentionDays
+          - Id: AbortIncompleteMultipartUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  PipelineArtifactsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PipelineArtifactsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt PipelineArtifactsBucket.Arn
+              - !Sub "${PipelineArtifactsBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": false
+
+  CloudFormationDeploymentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${ProjectName}-${Environment}-cfn-deployment"
+      PermissionsBoundary: !If
+        - HasPermissionsBoundary
+        - !Ref PermissionsBoundaryArn
+        - !Ref AWS::NoValue
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: CloudOpsStackManagement
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Most Create* APIs in these services do not support resource-level
+              # permissions. Actions are restricted to services used by this design.
+              - Sid: ProvisionCloudOpsResources
+                Effect: Allow
+                Action:
+                  - acm:DescribeCertificate
+                  - application-autoscaling:*
+                  - cloudfront:*
+                  - cloudtrail:*
+                  - cloudwatch:*
+                  - codebuild:*
+                  - codepipeline:*
+                  - codestar-connections:UseConnection
+                  - codeconnections:UseConnection
+                  - config:*
+                  - ec2:*
+                  - ecr:*
+                  - ecs:*
+                  - elasticloadbalancing:*
+                  - events:*
+                  - guardduty:*
+                  - iam:CreateServiceLinkedRole
+                  - kms:*
+                  - logs:*
+                  - rds:*
+                  - route53:ChangeResourceRecordSets
+                  - route53:Get*
+                  - route53:List*
+                  - s3:*
+                  - secretsmanager:*
+                  - securityhub:*
+                  - shield:*
+                  - sns:*
+                  - sqs:*
+                  - wafv2:*
+                Resource: "*"
+              - Sid: ManageOnlyProjectRoles
+                Effect: Allow
+                Action:
+                  - iam:AttachRolePolicy
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:DeleteRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:GetRole
+                  - iam:GetRolePolicy
+                  - iam:PassRole
+                  - iam:PutRolePolicy
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:UpdateAssumeRolePolicy
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ProjectName}-${Environment}-*"
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  CodeBuildServiceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${ProjectName}-${Environment}-codebuild"
+      PermissionsBoundary: !If
+        - HasPermissionsBoundary
+        - !Ref PermissionsBoundaryArn
+        - !Ref AWS::NoValue
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: codebuild.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: BuildLogsAndArtifacts
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: BuildLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codebuild/${ProjectName}-${Environment}-*"
+              - Sid: PipelineArtifacts
+                Effect: Allow
+                Action:
+                  - s3:GetBucketLocation
+                  - s3:GetBucketVersioning
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:ListBucket
+                  - s3:PutObject
+                Resource:
+                  - !GetAtt PipelineArtifactsBucket.Arn
+                  - !Sub "${PipelineArtifactsBucket.Arn}/*"
+              - Sid: ArtifactEncryption
+                Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:DescribeKey
+                  - kms:Encrypt
+                  - kms:GenerateDataKey
+                  - kms:ReEncrypt*
+                Resource: !GetAtt ArtifactKey.Arn
+        - PolicyName: BuildAndDeployApplication
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: EcrAuthorization
+                Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Sid: BackendRepository
+                Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:CompleteLayerUpload
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:InitiateLayerUpload
+                  - ecr:PutImage
+                  - ecr:UploadLayerPart
+                Resource: !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/${ProjectName}-${Environment}-backend"
+              - Sid: RunDatabaseMigrationTask
+                Effect: Allow
+                Action:
+                  - ecs:DescribeTasks
+                  - ecs:RunTask
+                  - ecs:StopTask
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:cluster/${ProjectName}-${Environment}"
+                  - !Sub "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${ProjectName}-${Environment}-migration:*"
+                  - !Sub "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task/${ProjectName}-${Environment}/*"
+              - Sid: DeployFrontendAssets
+                Effect: Allow
+                Action:
+                  - s3:DeleteObject
+                  - s3:GetBucketLocation
+                  - s3:ListBucket
+                  - s3:PutObject
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:s3:::${ProjectName}-${Environment}-${AWS::AccountId}-${AWS::Region}-web"
+                  - !Sub "arn:${AWS::Partition}:s3:::${ProjectName}-${Environment}-${AWS::AccountId}-${AWS::Region}-web/*"
+              - Sid: InvalidateProjectDistribution
+                Effect: Allow
+                Action: cloudfront:CreateInvalidation
+                Resource: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/*"
+              - Sid: PassEcsRoles
+                Effect: Allow
+                Action: iam:PassRole
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ProjectName}-${Environment}-ecs-execution"
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ProjectName}-${Environment}-ecs-task"
+                Condition:
+                  StringEquals:
+                    "iam:PassedToService": ecs-tasks.amazonaws.com
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  CodePipelineServiceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${ProjectName}-${Environment}-codepipeline"
+      PermissionsBoundary: !If
+        - HasPermissionsBoundary
+        - !Ref PermissionsBoundaryArn
+        - !Ref AWS::NoValue
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: codepipeline.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PipelineArtifactsAndActions
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: PipelineArtifacts
+                Effect: Allow
+                Action:
+                  - s3:GetBucketVersioning
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:GetObjectVersionTagging
+                  - s3:ListBucket
+                  - s3:PutObject
+                Resource:
+                  - !GetAtt PipelineArtifactsBucket.Arn
+                  - !Sub "${PipelineArtifactsBucket.Arn}/*"
+              - Sid: ArtifactEncryption
+                Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:DescribeKey
+                  - kms:Encrypt
+                  - kms:GenerateDataKey
+                  - kms:ReEncrypt*
+                Resource: !GetAtt ArtifactKey.Arn
+              - Sid: UseGitHubConnection
+                Effect: Allow
+                Action:
+                  - codestar-connections:UseConnection
+                  - codeconnections:UseConnection
+                Resource: !Ref ConnectionArn
+              - Sid: RunBuildProjects
+                Effect: Allow
+                Action:
+                  - codebuild:BatchGetBuilds
+                  - codebuild:StartBuild
+                  - codebuild:StopBuild
+                Resource: !Sub "arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/${ProjectName}-${Environment}-*"
+              # RegisterTaskDefinition and DescribeTaskDefinition do not support
+              # resource-level restrictions in the ECS standard deploy action.
+              - Sid: EcsStandardDeploy
+                Effect: Allow
+                Action:
+                  - ecs:DescribeTaskDefinition
+                  - ecs:RegisterTaskDefinition
+                Resource: "*"
+              - Sid: UpdateOnlyProjectService
+                Effect: Allow
+                Action:
+                  - ecs:DescribeServices
+                  - ecs:TagResource
+                  - ecs:UpdateService
+                Resource: !Sub "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:service/${ProjectName}-${Environment}/${ProjectName}-${Environment}-backend"
+              - Sid: PassEcsRoles
+                Effect: Allow
+                Action: iam:PassRole
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ProjectName}-${Environment}-ecs-execution"
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ProjectName}-${Environment}-ecs-task"
+                Condition:
+                  StringEquals:
+                    "iam:PassedToService": ecs-tasks.amazonaws.com
+              - Sid: PublishApprovalNotifications
+                Effect: Allow
+                Action: sns:Publish
+                Resource: !Sub "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${ProjectName}-${Environment}-*"
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+Outputs:
+  ArtifactKmsKeyArn:
+    Description: Customer-managed KMS key used by regional stacks.
+    Value: !GetAtt ArtifactKey.Arn
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+  ArtifactKmsKeyId:
+    Description: KMS key ID.
+    Value: !Ref ArtifactKey
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyId"
+  CloudFormationArtifactsBucketName:
+    Description: CloudFormation template and packaging bucket.
+    Value: !Ref CloudFormationArtifactsBucket
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-CloudFormationArtifactsBucket"
+  PipelineArtifactsBucketName:
+    Description: CodePipeline artifact bucket.
+    Value: !Ref PipelineArtifactsBucket
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-PipelineArtifactsBucket"
+  CloudFormationDeploymentRoleArn:
+    Description: Optional service role for manually operated CloudFormation deployments.
+    Value: !GetAtt CloudFormationDeploymentRole.Arn
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-CloudFormationDeploymentRoleArn"
+  CodeBuildServiceRoleArn:
+    Description: Shared application CodeBuild role.
+    Value: !GetAtt CodeBuildServiceRole.Arn
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-CodeBuildServiceRoleArn"
+  CodePipelineServiceRoleArn:
+    Description: Application pipeline role.
+    Value: !GetAtt CodePipelineServiceRole.Arn
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-CodePipelineServiceRoleArn"
+  ConnectionArn:
+    Description: Existing GitHub CodeConnections ARN; authorization is manual.
+    Value: !Ref ConnectionArn
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-ConnectionArn"

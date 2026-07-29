@@ -1,0 +1,10 @@
+[
+  {"ParameterKey": "ProjectName", "ParameterValue": "cloudops-command-center"},
+  {"ParameterKey": "Environment", "ParameterValue": "dev"},
+  {"ParameterKey": "DeploymentMode", "ParameterValue": "edge"},
+  {"ParameterKey": "Owner", "ParameterValue": "CloudOps"},
+  {"ParameterKey": "CostCentre", "ParameterValue": "REPLACE_WITH_COST_CENTRE"},
+  {"ParameterKey": "NotificationEmail", "ParameterValue": "REPLACE_WITH_NOTIFICATION_EMAIL"},
+  {"ParameterKey": "CloudFrontDistributionId", "ParameterValue": "REPLACE_WITH_CLOUDFRONT_DISTRIBUTION_ID"},
+  {"ParameterKey": "CloudFrontWebAclName", "ParameterValue": "REPLACE_WITH_CLOUDFRONT_WAF_NAME"}
+]

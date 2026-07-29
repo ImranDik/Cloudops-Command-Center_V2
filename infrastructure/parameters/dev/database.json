@@ -1,0 +1,17 @@
+[
+  {"ParameterKey": "ProjectName", "ParameterValue": "cloudops-command-center"},
+  {"ParameterKey": "Environment", "ParameterValue": "dev"},
+  {"ParameterKey": "Owner", "ParameterValue": "CloudOps"},
+  {"ParameterKey": "CostCentre", "ParameterValue": "REPLACE_WITH_COST_CENTRE"},
+  {"ParameterKey": "DatabaseName", "ParameterValue": "cloudops"},
+  {"ParameterKey": "EngineVersion", "ParameterValue": "16.6"},
+  {"ParameterKey": "DBInstanceClass", "ParameterValue": "db.t4g.micro"},
+  {"ParameterKey": "AllocatedStorage", "ParameterValue": "20"},
+  {"ParameterKey": "MaxAllocatedStorage", "ParameterValue": "100"},
+  {"ParameterKey": "MultiAZ", "ParameterValue": "false"},
+  {"ParameterKey": "DeletionProtection", "ParameterValue": "false"},
+  {"ParameterKey": "BackupRetentionDays", "ParameterValue": "1"},
+  {"ParameterKey": "EnablePerformanceInsights", "ParameterValue": "false"},
+  {"ParameterKey": "EnhancedMonitoringInterval", "ParameterValue": "0"},
+  {"ParameterKey": "DatabaseLogRetentionDays", "ParameterValue": "14"}
+]

@@ -1,0 +1,21 @@
+[
+  {"ParameterKey": "ProjectName", "ParameterValue": "cloudops-command-center"},
+  {"ParameterKey": "Environment", "ParameterValue": "dev"},
+  {"ParameterKey": "Owner", "ParameterValue": "CloudOps"},
+  {"ParameterKey": "CostCentre", "ParameterValue": "REPLACE_WITH_COST_CENTRE"},
+  {"ParameterKey": "NumberOfAvailabilityZones", "ParameterValue": "2"},
+  {"ParameterKey": "NatGatewayMode", "ParameterValue": "single"},
+  {"ParameterKey": "VpcCidr", "ParameterValue": "10.20.0.0/16"},
+  {"ParameterKey": "PublicSubnet1Cidr", "ParameterValue": "10.20.0.0/24"},
+  {"ParameterKey": "PublicSubnet2Cidr", "ParameterValue": "10.20.1.0/24"},
+  {"ParameterKey": "PublicSubnet3Cidr", "ParameterValue": "10.20.2.0/24"},
+  {"ParameterKey": "ApplicationSubnet1Cidr", "ParameterValue": "10.20.10.0/24"},
+  {"ParameterKey": "ApplicationSubnet2Cidr", "ParameterValue": "10.20.11.0/24"},
+  {"ParameterKey": "ApplicationSubnet3Cidr", "ParameterValue": "10.20.12.0/24"},
+  {"ParameterKey": "DatabaseSubnet1Cidr", "ParameterValue": "10.20.20.0/24"},
+  {"ParameterKey": "DatabaseSubnet2Cidr", "ParameterValue": "10.20.21.0/24"},
+  {"ParameterKey": "DatabaseSubnet3Cidr", "ParameterValue": "10.20.22.0/24"},
+  {"ParameterKey": "FlowLogRetentionDays", "ParameterValue": "14"},
+  {"ParameterKey": "EnableS3GatewayEndpoint", "ParameterValue": "true"},
+  {"ParameterKey": "EnableInterfaceEndpoints", "ParameterValue": "false"}
+]

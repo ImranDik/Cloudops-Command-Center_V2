@@ -1,0 +1,889 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  CloudOps Command Center VPC with public load-balancer, private application,
+  isolated database subnets, configurable NAT resilience, flow logs, and
+  optional service endpoints.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Project and environment
+        Parameters:
+          - ProjectName
+          - Environment
+          - Owner
+          - CostCentre
+      - Label:
+          default: Topology
+        Parameters:
+          - NumberOfAvailabilityZones
+          - NatGatewayMode
+          - VpcCidr
+      - Label:
+          default: Subnet CIDRs
+        Parameters:
+          - PublicSubnet1Cidr
+          - PublicSubnet2Cidr
+          - PublicSubnet3Cidr
+          - ApplicationSubnet1Cidr
+          - ApplicationSubnet2Cidr
+          - ApplicationSubnet3Cidr
+          - DatabaseSubnet1Cidr
+          - DatabaseSubnet2Cidr
+          - DatabaseSubnet3Cidr
+      - Label:
+          default: Logging and endpoints
+        Parameters:
+          - FlowLogRetentionDays
+          - EnableS3GatewayEndpoint
+          - EnableInterfaceEndpoints
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: cloudops-command-center
+    MinLength: 3
+    MaxLength: 23
+    AllowedPattern: "^[a-z][a-z0-9-]*[a-z0-9]$"
+  Environment:
+    Type: String
+    AllowedValues: [dev, test, prod]
+  Owner:
+    Type: String
+    Default: CloudOps
+    MinLength: 2
+    MaxLength: 64
+  CostCentre:
+    Type: String
+    Default: REPLACE_WITH_COST_CENTRE
+    MinLength: 2
+    MaxLength: 64
+  NumberOfAvailabilityZones:
+    Type: Number
+    Default: 2
+    AllowedValues: [2, 3]
+  NatGatewayMode:
+    Type: String
+    Default: single
+    AllowedValues:
+      - single
+      - per-az
+    ConstraintDescription: Use single for lower cost or per-az for resilience.
+  VpcCidr:
+    Type: String
+    Default: 10.20.0.0/16
+    AllowedPattern: "^((25[0-5]|2[0-4][0-9]|[01]?[0-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9]?[0-9])/(1[6-9]|2[0-8])$"
+  PublicSubnet1Cidr:
+    Type: String
+    Default: 10.20.0.0/24
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/(2[0-8])$"
+  PublicSubnet2Cidr:
+    Type: String
+    Default: 10.20.1.0/24
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/(2[0-8])$"
+  PublicSubnet3Cidr:
+    Type: String
+    Default: 10.20.2.0/24
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/(2[0-8])$"
+  ApplicationSubnet1Cidr:
+    Type: String
+    Default: 10.20.10.0/24
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/(2[0-8])$"
+  ApplicationSubnet2Cidr:
+    Type: String
+    Default: 10.20.11.0/24
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/(2[0-8])$"
+  ApplicationSubnet3Cidr:
+    Type: String
+    Default: 10.20.12.0/24
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/(2[0-8])$"
+  DatabaseSubnet1Cidr:
+    Type: String
+    Default: 10.20.20.0/24
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/(2[0-8])$"
+  DatabaseSubnet2Cidr:
+    Type: String
+    Default: 10.20.21.0/24
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/(2[0-8])$"
+  DatabaseSubnet3Cidr:
+    Type: String
+    Default: 10.20.22.0/24
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/(2[0-8])$"
+  FlowLogRetentionDays:
+    Type: Number
+    Default: 30
+    AllowedValues: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]
+  EnableS3GatewayEndpoint:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+  EnableInterfaceEndpoints:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+
+Conditions:
+  UseThreeAvailabilityZones: !Equals [!Ref NumberOfAvailabilityZones, 3]
+  UseSingleNatGateway: !Equals [!Ref NatGatewayMode, single]
+  UseNatGatewayPerAz: !Equals [!Ref NatGatewayMode, per-az]
+  CreateThirdNatGateway: !And
+    - !Condition UseThreeAvailabilityZones
+    - !Condition UseNatGatewayPerAz
+  CreateS3GatewayEndpoint: !Equals [!Ref EnableS3GatewayEndpoint, "true"]
+  CreateInterfaceEndpoints: !Equals [!Ref EnableInterfaceEndpoints, "true"]
+
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      InstanceTenancy: default
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-vpc"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-igw"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  InternetGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      CidrBlock: !Ref PublicSubnet1Cidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-public-a"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  PublicSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      CidrBlock: !Ref PublicSubnet2Cidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-public-b"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  PublicSubnet3:
+    Type: AWS::EC2::Subnet
+    Condition: UseThreeAvailabilityZones
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [2, !GetAZs ""]
+      CidrBlock: !Ref PublicSubnet3Cidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-public-c"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  ApplicationSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      CidrBlock: !Ref ApplicationSubnet1Cidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-app-a"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  ApplicationSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      CidrBlock: !Ref ApplicationSubnet2Cidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-app-b"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  ApplicationSubnet3:
+    Type: AWS::EC2::Subnet
+    Condition: UseThreeAvailabilityZones
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [2, !GetAZs ""]
+      CidrBlock: !Ref ApplicationSubnet3Cidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-app-c"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  DatabaseSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      CidrBlock: !Ref DatabaseSubnet1Cidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-db-a"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  DatabaseSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      CidrBlock: !Ref DatabaseSubnet2Cidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-db-b"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  DatabaseSubnet3:
+    Type: AWS::EC2::Subnet
+    Condition: UseThreeAvailabilityZones
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [2, !GetAZs ""]
+      CidrBlock: !Ref DatabaseSubnet3Cidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-db-c"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-public"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: InternetGatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+  PublicSubnet1RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      SubnetId: !Ref PublicSubnet1
+  PublicSubnet2RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      SubnetId: !Ref PublicSubnet2
+  PublicSubnet3RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Condition: UseThreeAvailabilityZones
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      SubnetId: !Ref PublicSubnet3
+
+  NatEip1:
+    Type: AWS::EC2::EIP
+    DependsOn: InternetGatewayAttachment
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-nat-a"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  NatGateway1:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt NatEip1.AllocationId
+      SubnetId: !Ref PublicSubnet1
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-nat-a"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  NatEip2:
+    Type: AWS::EC2::EIP
+    Condition: UseNatGatewayPerAz
+    DependsOn: InternetGatewayAttachment
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-nat-b"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  NatGateway2:
+    Type: AWS::EC2::NatGateway
+    Condition: UseNatGatewayPerAz
+    Properties:
+      AllocationId: !GetAtt NatEip2.AllocationId
+      SubnetId: !Ref PublicSubnet2
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-nat-b"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  NatEip3:
+    Type: AWS::EC2::EIP
+    Condition: CreateThirdNatGateway
+    DependsOn: InternetGatewayAttachment
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-nat-c"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  NatGateway3:
+    Type: AWS::EC2::NatGateway
+    Condition: CreateThirdNatGateway
+    Properties:
+      AllocationId: !GetAtt NatEip3.AllocationId
+      SubnetId: !Ref PublicSubnet3
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-nat-c"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  ApplicationRouteTable1:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-app-a"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  ApplicationDefaultRoute1:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref ApplicationRouteTable1
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway1
+  ApplicationSubnet1RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref ApplicationRouteTable1
+      SubnetId: !Ref ApplicationSubnet1
+
+  ApplicationRouteTable2:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-app-b"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  ApplicationDefaultRoute2:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref ApplicationRouteTable2
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !If [UseSingleNatGateway, !Ref NatGateway1, !Ref NatGateway2]
+  ApplicationSubnet2RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref ApplicationRouteTable2
+      SubnetId: !Ref ApplicationSubnet2
+
+  ApplicationRouteTable3:
+    Type: AWS::EC2::RouteTable
+    Condition: UseThreeAvailabilityZones
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-app-c"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  ApplicationDefaultRoute3:
+    Type: AWS::EC2::Route
+    Condition: UseThreeAvailabilityZones
+    Properties:
+      RouteTableId: !Ref ApplicationRouteTable3
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !If [UseSingleNatGateway, !Ref NatGateway1, !Ref NatGateway3]
+  ApplicationSubnet3RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Condition: UseThreeAvailabilityZones
+    Properties:
+      RouteTableId: !Ref ApplicationRouteTable3
+      SubnetId: !Ref ApplicationSubnet3
+
+  DatabaseRouteTable1:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-db-a-isolated"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  DatabaseSubnet1RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref DatabaseRouteTable1
+      SubnetId: !Ref DatabaseSubnet1
+  DatabaseRouteTable2:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-db-b-isolated"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  DatabaseSubnet2RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref DatabaseRouteTable2
+      SubnetId: !Ref DatabaseSubnet2
+  DatabaseRouteTable3:
+    Type: AWS::EC2::RouteTable
+    Condition: UseThreeAvailabilityZones
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-db-c-isolated"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  DatabaseSubnet3RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Condition: UseThreeAvailabilityZones
+    Properties:
+      RouteTableId: !Ref DatabaseRouteTable3
+      SubnetId: !Ref DatabaseSubnet3
+
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: CloudOps public ALB; ingress is added by the ECS stack.
+      GroupName: !Sub "${ProjectName}-${Environment}-alb"
+      VpcId: !Ref Vpc
+      SecurityGroupEgress: []
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-alb"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  EcsTaskSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: CloudOps private ECS tasks.
+      GroupName: !Sub "${ProjectName}-${Environment}-ecs-tasks"
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - Description: HTTPS to AWS APIs through endpoints or NAT
+          IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+        - Description: DNS UDP to the VPC resolver
+          IpProtocol: udp
+          FromPort: 53
+          ToPort: 53
+          CidrIp: !Ref VpcCidr
+        - Description: DNS TCP to the VPC resolver
+          IpProtocol: tcp
+          FromPort: 53
+          ToPort: 53
+          CidrIp: !Ref VpcCidr
+        - Description: NTP for container time synchronization
+          IpProtocol: udp
+          FromPort: 123
+          ToPort: 123
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-ecs-tasks"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  EndpointSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: CreateInterfaceEndpoints
+    Properties:
+      GroupDescription: HTTPS access to CloudOps VPC interface endpoints.
+      GroupName: !Sub "${ProjectName}-${Environment}-endpoints"
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - Description: ECS task access to AWS service endpoints
+          IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          SourceSecurityGroupId: !Ref EcsTaskSecurityGroup
+      SecurityGroupEgress: []
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-${Environment}-endpoints"
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  S3GatewayEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Condition: CreateS3GatewayEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Gateway
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.s3"
+      RouteTableIds: !If
+        - UseThreeAvailabilityZones
+        - [!Ref ApplicationRouteTable1, !Ref ApplicationRouteTable2, !Ref ApplicationRouteTable3]
+        - [!Ref ApplicationRouteTable1, !Ref ApplicationRouteTable2]
+
+  EcrApiEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Condition: CreateInterfaceEndpoints
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.ecr.api"
+      PrivateDnsEnabled: true
+      SecurityGroupIds: [!Ref EndpointSecurityGroup]
+      SubnetIds: !If
+        - UseThreeAvailabilityZones
+        - [!Ref ApplicationSubnet1, !Ref ApplicationSubnet2, !Ref ApplicationSubnet3]
+        - [!Ref ApplicationSubnet1, !Ref ApplicationSubnet2]
+  EcrDockerEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Condition: CreateInterfaceEndpoints
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.ecr.dkr"
+      PrivateDnsEnabled: true
+      SecurityGroupIds: [!Ref EndpointSecurityGroup]
+      SubnetIds: !If
+        - UseThreeAvailabilityZones
+        - [!Ref ApplicationSubnet1, !Ref ApplicationSubnet2, !Ref ApplicationSubnet3]
+        - [!Ref ApplicationSubnet1, !Ref ApplicationSubnet2]
+  CloudWatchLogsEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Condition: CreateInterfaceEndpoints
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.logs"
+      PrivateDnsEnabled: true
+      SecurityGroupIds: [!Ref EndpointSecurityGroup]
+      SubnetIds: !If
+        - UseThreeAvailabilityZones
+        - [!Ref ApplicationSubnet1, !Ref ApplicationSubnet2, !Ref ApplicationSubnet3]
+        - [!Ref ApplicationSubnet1, !Ref ApplicationSubnet2]
+  SecretsManagerEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Condition: CreateInterfaceEndpoints
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.secretsmanager"
+      PrivateDnsEnabled: true
+      SecurityGroupIds: [!Ref EndpointSecurityGroup]
+      SubnetIds: !If
+        - UseThreeAvailabilityZones
+        - [!Ref ApplicationSubnet1, !Ref ApplicationSubnet2, !Ref ApplicationSubnet3]
+        - [!Ref ApplicationSubnet1, !Ref ApplicationSubnet2]
+  KmsEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Condition: CreateInterfaceEndpoints
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.kms"
+      PrivateDnsEnabled: true
+      SecurityGroupIds: [!Ref EndpointSecurityGroup]
+      SubnetIds: !If
+        - UseThreeAvailabilityZones
+        - [!Ref ApplicationSubnet1, !Ref ApplicationSubnet2, !Ref ApplicationSubnet3]
+        - [!Ref ApplicationSubnet1, !Ref ApplicationSubnet2]
+
+  FlowLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/vpc/${ProjectName}/${Environment}/flow-logs"
+      KmsKeyId:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      RetentionInDays: !Ref FlowLogRetentionDays
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  FlowLogRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${ProjectName}-${Environment}-vpc-flow-logs"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: vpc-flow-logs.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PublishVpcFlowLogs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:DescribeLogGroups
+                  - logs:DescribeLogStreams
+                  - logs:PutLogEvents
+                Resource: !GetAtt FlowLogGroup.Arn
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VpcFlowLog:
+    Type: AWS::EC2::FlowLog
+    Properties:
+      DeliverLogsPermissionArn: !GetAtt FlowLogRole.Arn
+      LogDestinationType: cloud-watch-logs
+      LogGroupName: !Ref FlowLogGroup
+      MaxAggregationInterval: 60
+      ResourceId: !Ref Vpc
+      ResourceType: VPC
+      TrafficType: ALL
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+Outputs:
+  VpcId:
+    Value: !Ref Vpc
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-VpcId"
+  VpcCidr:
+    Value: !Ref VpcCidr
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-VpcCidr"
+  PublicSubnetIds:
+    Value: !If
+      - UseThreeAvailabilityZones
+      - !Join [",", [!Ref PublicSubnet1, !Ref PublicSubnet2, !Ref PublicSubnet3]]
+      - !Join [",", [!Ref PublicSubnet1, !Ref PublicSubnet2]]
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-PublicSubnetIds"
+  ApplicationSubnetIds:
+    Value: !If
+      - UseThreeAvailabilityZones
+      - !Join [",", [!Ref ApplicationSubnet1, !Ref ApplicationSubnet2, !Ref ApplicationSubnet3]]
+      - !Join [",", [!Ref ApplicationSubnet1, !Ref ApplicationSubnet2]]
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-ApplicationSubnetIds"
+  DatabaseSubnetIds:
+    Value: !If
+      - UseThreeAvailabilityZones
+      - !Join [",", [!Ref DatabaseSubnet1, !Ref DatabaseSubnet2, !Ref DatabaseSubnet3]]
+      - !Join [",", [!Ref DatabaseSubnet1, !Ref DatabaseSubnet2]]
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-DatabaseSubnetIds"
+  PublicRouteTableIds:
+    Value: !Ref PublicRouteTable
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-PublicRouteTableIds"
+  ApplicationRouteTableIds:
+    Value: !If
+      - UseThreeAvailabilityZones
+      - !Join [",", [!Ref ApplicationRouteTable1, !Ref ApplicationRouteTable2, !Ref ApplicationRouteTable3]]
+      - !Join [",", [!Ref ApplicationRouteTable1, !Ref ApplicationRouteTable2]]
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-ApplicationRouteTableIds"
+  DatabaseRouteTableIds:
+    Value: !If
+      - UseThreeAvailabilityZones
+      - !Join [",", [!Ref DatabaseRouteTable1, !Ref DatabaseRouteTable2, !Ref DatabaseRouteTable3]]
+      - !Join [",", [!Ref DatabaseRouteTable1, !Ref DatabaseRouteTable2]]
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-DatabaseRouteTableIds"
+  AlbSecurityGroupId:
+    Value: !Ref AlbSecurityGroup
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-AlbSecurityGroupId"
+  EcsTaskSecurityGroupId:
+    Value: !Ref EcsTaskSecurityGroup
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-EcsTaskSecurityGroupId"
+  FlowLogGroupName:
+    Value: !Ref FlowLogGroup
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-VpcFlowLogGroupName"

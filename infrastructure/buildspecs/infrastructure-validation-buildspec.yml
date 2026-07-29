@@ -1,0 +1,105 @@
+version: 0.2
+
+env:
+  shell: bash
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.12
+    commands:
+      - set -euo pipefail
+      - python -m pip install --disable-pip-version-check cfn-lint
+
+  build:
+    commands:
+      - set -euo pipefail
+      - cd "${CODEBUILD_SRC_DIR}"
+      - |
+        mapfile -d '' TEMPLATE_FILES < <(
+          find "${INFRASTRUCTURE_DIRECTORY}" -type f \
+            \( -name '*.yaml' -o -name '*.yml' \) \
+            ! -path '*/buildspecs/*' -print0
+        )
+        if [[ "${#TEMPLATE_FILES[@]}" -eq 0 ]]; then
+          echo "No CloudFormation templates were found." >&2
+          exit 1
+        fi
+        cfn-lint --non-zero-exit-code error "${TEMPLATE_FILES[@]}"
+      - |
+        python - <<'PY'
+        import json
+        from pathlib import Path
+
+        files = sorted(Path("infrastructure/parameters").rglob("*.json"))
+        if not files:
+            raise SystemExit("No parameter JSON files were found.")
+        for path in files:
+            value = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(value, list):
+                raise ValueError(f"{path}: top-level value must be a list")
+            for index, entry in enumerate(value):
+                if not isinstance(entry, dict):
+                    raise ValueError(f"{path}[{index}]: expected an object")
+                if set(entry) != {"ParameterKey", "ParameterValue"}:
+                    raise ValueError(
+                        f"{path}[{index}]: expected ParameterKey and ParameterValue"
+                    )
+        print(f"Validated {len(files)} parameter files.")
+        PY
+      - |
+        python - <<'PY'
+        import json
+        import re
+        from pathlib import Path
+        from cfnlint.decode import decode
+
+        root = Path("infrastructure")
+        lookup = {
+            name: root / name / f"{name}.yaml"
+            for name in (
+                "bootstrap", "network", "database", "ecs", "frontend", "pipeline"
+            )
+        }
+        lookup.update({
+            "security": root / "security" / "security.yaml",
+            "security-edge": root / "security" / "security.yaml",
+            "monitoring": root / "monitoring" / "monitoring.yaml",
+            "monitoring-edge": root / "monitoring" / "monitoring.yaml",
+        })
+        cache = {}
+        for path in sorted((root / "parameters").rglob("*.json")):
+            key = path.stem
+            if key not in lookup:
+                raise ValueError(f"{path}: no template mapping")
+            if key not in cache:
+                template, errors = decode(lookup[key])
+                if errors:
+                    raise ValueError(errors)
+                cache[key] = template["Parameters"]
+            definitions = cache[key]
+            entries = json.loads(path.read_text(encoding="utf-8"))
+            keys = [entry["ParameterKey"] for entry in entries]
+            if len(keys) != len(set(keys)):
+                raise ValueError(f"{path}: duplicate parameter keys")
+            unknown = set(keys) - set(definitions)
+            if unknown:
+                raise ValueError(f"{path}: unknown parameters {sorted(unknown)}")
+            missing = {
+                name for name, definition in definitions.items()
+                if "Default" not in definition
+            } - set(keys)
+            if missing:
+                raise ValueError(f"{path}: missing required parameters {sorted(missing)}")
+            for entry in entries:
+                name = entry["ParameterKey"]
+                value = entry["ParameterValue"]
+                definition = definitions[name]
+                allowed = [str(item) for item in definition.get("AllowedValues", [])]
+                if allowed and value not in allowed:
+                    raise ValueError(f"{path}: {name} is not allowed")
+                pattern = definition.get("AllowedPattern")
+                if pattern and not re.fullmatch(str(pattern), value):
+                    raise ValueError(f"{path}: {name} does not match AllowedPattern")
+        print("Parameter files match their template contracts.")
+        PY
