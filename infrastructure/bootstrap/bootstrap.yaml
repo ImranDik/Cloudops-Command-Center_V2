@@ -555,9 +555,15 @@ Resources:
                 Effect: Allow
                 Action:
                   - ecs:DescribeServices
-                  - ecs:TagResource
                   - ecs:UpdateService
                 Resource: !Sub "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:service/${ProjectName}-${Environment}/${ProjectName}-${Environment}-backend"
+              - Sid: TagOnlyProjectTaskDefinitions
+                Effect: Allow
+                Action: ecs:TagResource
+                Resource: !Sub "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${ProjectName}-${Environment}-backend:*"
+                Condition:
+                  StringEquals:
+                    "ecs:CreateAction": RegisterTaskDefinition
               - Sid: PassEcsRoles
                 Effect: Allow
                 Action: iam:PassRole
@@ -566,7 +572,9 @@ Resources:
                   - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ProjectName}-${Environment}-ecs-task"
                 Condition:
                   StringEquals:
-                    "iam:PassedToService": ecs-tasks.amazonaws.com
+                    "iam:PassedToService":
+                      - ecs.amazonaws.com
+                      - ecs-tasks.amazonaws.com
               - Sid: PublishApprovalNotifications
                 Effect: Allow
                 Action: sns:Publish
