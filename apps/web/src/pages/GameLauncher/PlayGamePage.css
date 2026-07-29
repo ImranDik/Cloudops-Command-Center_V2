@@ -204,6 +204,58 @@
   gap: 14px;
 }
 
+.jumper-result-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 18px;
+  border: 1px solid rgba(96, 165, 250, 0.42);
+  border-radius: 14px;
+  background: rgba(30, 64, 175, 0.14);
+}
+
+.jumper-result-notice > div {
+  display: grid;
+  gap: 4px;
+}
+
+.jumper-result-notice strong {
+  color: #dbeafe;
+}
+
+.jumper-result-notice span {
+  color: #bfdbfe;
+  line-height: 1.45;
+}
+
+.jumper-result-notice a {
+  flex: 0 0 auto;
+  color: #e0f2fe;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.jumper-result-notice-success {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(5, 150, 105, 0.13);
+}
+
+.jumper-result-notice-success strong,
+.jumper-result-notice-success span {
+  color: #a7f3d0;
+}
+
+.jumper-result-notice-error {
+  border-color: rgba(251, 113, 133, 0.48);
+  background: rgba(190, 18, 60, 0.13);
+}
+
+.jumper-result-notice-error strong,
+.jumper-result-notice-error span {
+  color: #fecdd3;
+}
+
 .jumper-stat-card {
   display: flex;
   align-items: center;
@@ -485,6 +537,11 @@
 @media (max-width: 560px) {
   .jumper-stat-grid {
     grid-template-columns: 1fr;
+  }
+
+  .jumper-result-notice {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .jumper-hero-actions,

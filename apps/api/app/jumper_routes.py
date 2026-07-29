@@ -72,10 +72,8 @@ def _filtered_runs(user_id=None):
 
 def _leaderboard_query():
     return JumperPlayerStats.query.order_by(
-        JumperPlayerStats.highest_score.desc(),
-        JumperPlayerStats.highest_level.desc(),
-        JumperPlayerStats.best_completion_time.asc().nullslast(),
-        JumperPlayerStats.best_achieved_at.asc().nullslast(),
+        JumperPlayerStats.coin_balance.desc(),
+        JumperPlayerStats.leaderboard_reset_at.asc().nullsfirst(),
         JumperPlayerStats.user_id.asc(),
     )
 
@@ -104,6 +102,7 @@ def _analytics_payload(user, stats):
     level_rows = (
         runs_query.with_entities(
             JumperRun.level,
+            JumperRun.level_name,
             func.count(JumperRun.id).label("runs"),
             func.sum(
                 case((JumperRun.completed.is_(True), 1), else_=0)
@@ -115,8 +114,8 @@ def _analytics_payload(user, stats):
                 )
             ).label("average_completion_time"),
         )
-        .group_by(JumperRun.level)
-        .order_by(JumperRun.level)
+        .group_by(JumperRun.level, JumperRun.level_name)
+        .order_by(JumperRun.level, JumperRun.level_name)
         .all()
     )
     leaderboard, rank = _leaderboard_payload(user.id)
@@ -143,6 +142,7 @@ def _analytics_payload(user, stats):
         "level_performance": [
             {
                 "level": row.level,
+                "level_name": row.level_name,
                 "runs": int(row.runs or 0),
                 "completed": int(row.completed or 0),
                 "highest_score": int(row.highest_score or 0),
@@ -185,8 +185,10 @@ def submit_jumper_result():
         "score": data.get("score", data.get("final_score")),
         "coins": data.get("coins", data.get("coins_earned")),
         "level": data.get("level", data.get("level_played")),
+        "level_name": data.get("level_name"),
         "completion_time": data.get("completion_time"),
         "completed": data.get("completed", True if legacy_payload else None),
+        "client_result_id": data.get("client_result_id"),
     }
     for field in ("score", "coins", "level"):
         value = raw[field]
@@ -198,6 +200,26 @@ def submit_jumper_result():
         return jsonify({"error": "coins must be non-negative"}), 400
     if raw["level"] <= 0:
         return jsonify({"error": "level must be positive"}), 400
+    if raw["level_name"] is None:
+        raw["level_name"] = f"Level {raw['level']}"
+    if not isinstance(raw["level_name"], str):
+        return jsonify({"error": "level_name must be a string"}), 400
+    raw["level_name"] = raw["level_name"].strip()
+    if not raw["level_name"] or len(raw["level_name"]) > 120:
+        return jsonify(
+            {"error": "level_name must be between 1 and 120 characters"}
+        ), 400
+    if raw["client_result_id"] is not None:
+        if not isinstance(raw["client_result_id"], str):
+            return jsonify({"error": "client_result_id must be a string"}), 400
+        raw["client_result_id"] = raw["client_result_id"].strip()
+        if (
+            not raw["client_result_id"]
+            or len(raw["client_result_id"]) > 100
+        ):
+            return jsonify(
+                {"error": "client_result_id must be between 1 and 100 characters"}
+            ), 400
     completion_time = raw["completion_time"]
     if (
         isinstance(completion_time, bool)
@@ -211,6 +233,27 @@ def submit_jumper_result():
     user = _current_user()
     if user is None:
         return jsonify({"error": "Authenticated user not found"}), 401
+
+    if raw["client_result_id"]:
+        existing_run = JumperRun.query.filter_by(
+            user_id=user.id,
+            client_result_id=raw["client_result_id"],
+        ).first()
+        if existing_run is not None:
+            stats = _stats_for(user)
+            db.session.commit()
+            payload, error = _analytics_payload(user, stats)
+            if error:
+                return jsonify({"error": error}), 400
+            payload["run"] = existing_run.to_dict()
+            payload["duplicate"] = True
+            payload["leaderboard_reset"] = {
+                "triggered": False,
+                "previous_coin_balance": None,
+                "reset_count": stats.leaderboard_resets,
+            }
+            return jsonify(payload), 200
+
     stats = _stats_for(user)
     achieved_at = utc_now()
     run = JumperRun(
@@ -219,8 +262,10 @@ def submit_jumper_result():
         score=raw["score"],
         coins=raw["coins"],
         level=raw["level"],
+        level_name=raw["level_name"],
         completion_time=float(completion_time),
         completed=raw["completed"],
+        client_result_id=raw["client_result_id"],
         occurred_at=achieved_at,
     )
 
@@ -246,6 +291,7 @@ def submit_jumper_result():
     stats.coin_balance += raw["coins"]
     if raw["completed"]:
         stats.courses_completed += 1
+        stats.last_completed_level_name = raw["level_name"]
         stats.total_completion_time += float(completion_time)
         if (
             stats.best_completion_time is None
@@ -256,11 +302,33 @@ def submit_jumper_result():
         stats.best_achieved_at = achieved_at
 
     db.session.add(run)
+    db.session.flush()
+
+    ranked = _leaderboard_query().all()
+    reached_number_one = (
+        raw["coins"] > 0
+        and stats.coin_balance > 0
+        and len(ranked) > 1
+        and ranked[0].user_id == user.id
+    )
+    previous_coin_balance = None
+    if reached_number_one:
+        previous_coin_balance = stats.coin_balance
+        stats.coin_balance = 0
+        stats.leaderboard_resets += 1
+        stats.leaderboard_reset_at = achieved_at
+
     db.session.commit()
     payload, error = _analytics_payload(user, stats)
     if error:
         return jsonify({"error": error}), 400
     payload["run"] = run.to_dict()
+    payload["duplicate"] = False
+    payload["leaderboard_reset"] = {
+        "triggered": reached_number_one,
+        "previous_coin_balance": previous_coin_balance,
+        "reset_count": stats.leaderboard_resets,
+    }
     return jsonify(payload), 200
 
 

@@ -31,6 +31,11 @@ $indexPath = Join-Path $sourcePath "index.html"
 if (-not (Test-Path -LiteralPath $indexPath -PathType Leaf)) {
     throw "No index.html was found in $sourcePath."
 }
+$telemetrySourcePath = Join-Path $PSScriptRoot "..\game\jumper-telemetry.js"
+$telemetrySourcePath = [IO.Path]::GetFullPath($telemetrySourcePath)
+if (-not (Test-Path -LiteralPath $telemetrySourcePath -PathType Leaf)) {
+    throw "No Jumper telemetry bridge was found at $telemetrySourcePath."
+}
 
 if ($null -eq (Get-Command aws -ErrorAction SilentlyContinue)) {
     throw "AWS CLI v2 is required. Install it and sign in before publishing."
@@ -149,6 +154,31 @@ try {
     if (-not (Test-Path -LiteralPath $stagedIndexPath -PathType Leaf)) {
         throw "index.html did not contain a root asset path that could be rebased."
     }
+
+    $telemetryFileName = "jumper-telemetry.js"
+    $telemetryScriptPath = "/$GamePrefix/$telemetryFileName"
+    $stagedIndex = [IO.File]::ReadAllText($stagedIndexPath)
+    if (-not $stagedIndex.Contains($telemetryScriptPath)) {
+        $telemetryScriptTag =
+            "    <script src=`"$telemetryScriptPath`"></script>`r`n"
+        if (-not $stagedIndex.Contains("</body>")) {
+            throw "The Jumper index does not contain a closing body tag."
+        }
+        $stagedIndex = $stagedIndex.Replace(
+            "</body>",
+            "$telemetryScriptTag  </body>"
+        )
+        [IO.File]::WriteAllText(
+            $stagedIndexPath,
+            $stagedIndex,
+            $utf8WithoutBom
+        )
+    }
+    Copy-Item `
+        -LiteralPath $telemetrySourcePath `
+        -Destination (Join-Path $stagingPath $telemetryFileName) `
+        -Force `
+        -WhatIf:$false
 
     if ($requiresDraco) {
         $dracoDirectory = Join-Path $stagingPath "draco"

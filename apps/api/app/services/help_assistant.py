@@ -212,14 +212,17 @@ KNOWLEDGE_BASE = (
             "time",
         ),
         summary=(
-            "Authenticated course results update the player's highest level, "
-            "best completion time, highest score, coin balance, courses "
-            "completed, and leaderboard position in PostgreSQL RDS."
+            "Authenticated live course results update the player's actual "
+            "completed course name, best completion time, highest score, coin "
+            "balance, courses completed, and coin-ranked leaderboard position "
+            "in PostgreSQL RDS. Reaching number one resets the ladder balance "
+            "to zero and returns the player to the bottom."
         ),
         steps=(
             "Complete a Jumper 3D course while signed in.",
             "Open GameOps > Analytics.",
             "Confirm the level name, score, time, coins, and rank are updated.",
+            "A number-one result should show a reset and a new bottom rank.",
             "If data is missing, check the backend CloudWatch log for the result request.",
         ),
         suggestions=(
