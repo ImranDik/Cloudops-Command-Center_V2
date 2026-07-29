@@ -1,0 +1,10 @@
+[
+  {"ParameterKey": "ProjectName", "ParameterValue": "cloudops-command-center"},
+  {"ParameterKey": "Environment", "ParameterValue": "test"},
+  {"ParameterKey": "DeploymentMode", "ParameterValue": "edge"},
+  {"ParameterKey": "Owner", "ParameterValue": "CloudOps"},
+  {"ParameterKey": "CostCentre", "ParameterValue": "REPLACE_WITH_COST_CENTRE"},
+  {"ParameterKey": "EnableCloudFrontWaf", "ParameterValue": "true"},
+  {"ParameterKey": "WafRateLimit", "ParameterValue": "2000"},
+  {"ParameterKey": "WafLogRetentionDays", "ParameterValue": "30"}
+]

@@ -1,0 +1,1114 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  CloudOps Command Center security services. Deploy in regional mode in
+  ap-southeast-2 and optionally in edge mode in us-east-1 for the CloudFront
+  WAF. Inspector v2 enablement is a documented manual/account-level prerequisite
+  because CloudFormation has no native Inspector v2 enabler resource.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Project and deployment mode
+        Parameters:
+          - ProjectName
+          - Environment
+          - DeploymentMode
+          - Owner
+          - CostCentre
+      - Label:
+          default: Regional security services
+        Parameters:
+          - EnableGuardDuty
+          - GuardDutyPublishingFrequency
+          - EnableSecurityHub
+          - EnableSecurityHubStandard
+          - EnableCloudTrail
+          - EnableAwsConfig
+      - Label:
+          default: Web application firewall
+        Parameters:
+          - EnableCloudFrontWaf
+          - EnableRegionalWaf
+          - WafRateLimit
+          - WafLogRetentionDays
+      - Label:
+          default: Notifications and retention
+        Parameters:
+          - NotificationEmail
+          - SecurityEventRetentionDays
+          - CloudTrailRetentionDays
+          - ConfigSnapshotFrequency
+      - Label:
+          default: Optional Shield Advanced
+        Parameters:
+          - EnableShieldAdvancedProtection
+          - ShieldProtectedResourceArn
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: cloudops-command-center
+    MinLength: 3
+    MaxLength: 23
+    AllowedPattern: "^[a-z][a-z0-9-]*[a-z0-9]$"
+  Environment:
+    Type: String
+    AllowedValues: [dev, test, prod]
+  DeploymentMode:
+    Type: String
+    Default: regional
+    AllowedValues:
+      - regional
+      - edge
+    ConstraintDescription: Use regional in ap-southeast-2 and edge in us-east-1.
+  Owner:
+    Type: String
+    Default: CloudOps
+    MinLength: 2
+    MaxLength: 64
+  CostCentre:
+    Type: String
+    Default: REPLACE_WITH_COST_CENTRE
+    MinLength: 2
+    MaxLength: 64
+  EnableGuardDuty:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  GuardDutyPublishingFrequency:
+    Type: String
+    Default: SIX_HOURS
+    AllowedValues:
+      - FIFTEEN_MINUTES
+      - ONE_HOUR
+      - SIX_HOURS
+  EnableSecurityHub:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  EnableSecurityHubStandard:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  EnableCloudTrail:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+  EnableAwsConfig:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  EnableCloudFrontWaf:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+  EnableRegionalWaf:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  WafRateLimit:
+    Type: Number
+    Default: 2000
+    MinValue: 100
+    MaxValue: 2000000000
+  WafLogRetentionDays:
+    Type: Number
+    Default: 30
+    AllowedValues: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]
+  NotificationEmail:
+    Type: String
+    Default: ""
+    MaxLength: 254
+    AllowedPattern: "^$|^REPLACE_WITH_NOTIFICATION_EMAIL$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+    ConstraintDescription: Leave empty, use the placeholder, or supply a valid email.
+  SecurityEventRetentionDays:
+    Type: Number
+    Default: 90
+    AllowedValues: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]
+  CloudTrailRetentionDays:
+    Type: Number
+    Default: 365
+    AllowedValues: [30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]
+  ConfigSnapshotFrequency:
+    Type: String
+    Default: TwentyFour_Hours
+    AllowedValues:
+      - One_Hour
+      - Three_Hours
+      - Six_Hours
+      - Twelve_Hours
+      - TwentyFour_Hours
+  EnableShieldAdvancedProtection:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  ShieldProtectedResourceArn:
+    Type: String
+    Default: ""
+    MaxLength: 2048
+    AllowedPattern: "^$|^arn:[a-z0-9-]+:.+$"
+
+Conditions:
+  IsRegionalMode: !Equals [!Ref DeploymentMode, regional]
+  IsEdgeMode: !Equals [!Ref DeploymentMode, edge]
+  CreateGuardDuty: !And
+    - !Condition IsRegionalMode
+    - !Equals [!Ref EnableGuardDuty, "true"]
+  CreateSecurityHub: !And
+    - !Condition IsRegionalMode
+    - !Equals [!Ref EnableSecurityHub, "true"]
+  CreateSecurityHubStandard: !And
+    - !Condition CreateSecurityHub
+    - !Equals [!Ref EnableSecurityHubStandard, "true"]
+  CreateCloudTrail: !And
+    - !Condition IsRegionalMode
+    - !Equals [!Ref EnableCloudTrail, "true"]
+  CreateAwsConfig: !And
+    - !Condition IsRegionalMode
+    - !Equals [!Ref EnableAwsConfig, "true"]
+  CreateCloudFrontWaf: !And
+    - !Condition IsEdgeMode
+    - !Equals [!Ref EnableCloudFrontWaf, "true"]
+  CreateRegionalWaf: !And
+    - !Condition IsRegionalMode
+    - !Equals [!Ref EnableRegionalWaf, "true"]
+  HasNotificationEmail: !And
+    - !Condition IsRegionalMode
+    - !Not [!Equals [!Ref NotificationEmail, ""]]
+    - !Not [!Equals [!Ref NotificationEmail, REPLACE_WITH_NOTIFICATION_EMAIL]]
+  CreateShieldAdvancedProtection: !And
+    - !Condition IsRegionalMode
+    - !Equals [!Ref EnableShieldAdvancedProtection, "true"]
+    - !Not [!Equals [!Ref ShieldProtectedResourceArn, ""]]
+
+Resources:
+  SecurityNotificationTopic:
+    Type: AWS::SNS::Topic
+    Condition: IsRegionalMode
+    Properties:
+      TopicName: !Sub "${ProjectName}-${Environment}-security"
+      DisplayName: CloudOps security findings
+      KmsMasterKeyId:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  SecurityNotificationTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Condition: IsRegionalMode
+    Properties:
+      Topics: [!Ref SecurityNotificationTopic]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowEventBridgePublish
+            Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref SecurityNotificationTopic
+            Condition:
+              StringEquals:
+                "aws:SourceAccount": !Ref AWS::AccountId
+          - Sid: AllowRdsPublish
+            Effect: Allow
+            Principal:
+              Service: events.rds.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref SecurityNotificationTopic
+            Condition:
+              StringEquals:
+                "aws:SourceAccount": !Ref AWS::AccountId
+
+  SecurityEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasNotificationEmail
+    Properties:
+      Protocol: email
+      Endpoint: !Ref NotificationEmail
+      TopicArn: !Ref SecurityNotificationTopic
+
+  SecurityEventDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Condition: IsRegionalMode
+    Properties:
+      QueueName: !Sub "${ProjectName}-${Environment}-security-events-dlq"
+      KmsMasterKeyId: alias/aws/sqs
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  SecurityEventDeadLetterQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Condition: IsRegionalMode
+    Properties:
+      Queues: [!Ref SecurityEventDeadLetterQueue]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowEventBridgeDeadLetters
+            Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt SecurityEventDeadLetterQueue.Arn
+            Condition:
+              StringEquals:
+                "aws:SourceAccount": !Ref AWS::AccountId
+
+  SecurityEventLogGroup:
+    Type: AWS::Logs::LogGroup
+    Condition: IsRegionalMode
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/events/${ProjectName}/${Environment}/security"
+      KmsKeyId:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      RetentionInDays: !Ref SecurityEventRetentionDays
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  SecurityEventLogResourcePolicy:
+    Type: AWS::Logs::ResourcePolicy
+    Condition: IsRegionalMode
+    Properties:
+      PolicyName: !Sub "${ProjectName}-${Environment}-eventbridge-security"
+      PolicyDocument: !Sub
+        - >-
+          {"Version":"2012-10-17","Statement":[{"Sid":"AllowEventBridge","Effect":"Allow",
+          "Principal":{"Service":"events.amazonaws.com"},"Action":["logs:CreateLogStream",
+          "logs:PutLogEvents"],"Resource":"${LogArn}","Condition":{"StringEquals":
+          {"aws:SourceAccount":"${AWS::AccountId}"}}}]}
+        - LogArn: !GetAtt SecurityEventLogGroup.Arn
+
+  GuardDutyDetector:
+    Type: AWS::GuardDuty::Detector
+    Condition: CreateGuardDuty
+    Properties:
+      Enable: true
+      FindingPublishingFrequency: !Ref GuardDutyPublishingFrequency
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  SecurityHub:
+    Type: AWS::SecurityHub::Hub
+    Condition: CreateSecurityHub
+    Properties:
+      ControlFindingGenerator: SECURITY_CONTROL
+      EnableDefaultStandards: false
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref Environment
+        ManagedBy: CloudFormation
+        Owner: !Ref Owner
+        Application: CloudOpsCommandCenter
+        CostCentre: !Ref CostCentre
+
+  FoundationalSecurityBestPractices:
+    Type: AWS::SecurityHub::Standard
+    Condition: CreateSecurityHubStandard
+    DependsOn: SecurityHub
+    Properties:
+      StandardsArn: !Sub "arn:${AWS::Partition}:securityhub:${AWS::Region}::standards/aws-foundational-security-best-practices/v/1.0.0"
+
+  CloudTrailLogBucket:
+    Type: AWS::S3::Bucket
+    Condition: CreateCloudTrail
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${ProjectName}-${Environment}-${AWS::AccountId}-${AWS::Region}-trail"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID:
+                Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+            BucketKeyEnabled: true
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: TransitionAndExpireTrailLogs
+            Status: Enabled
+            Transitions:
+              - StorageClass: STANDARD_IA
+                TransitionInDays: 30
+              - StorageClass: GLACIER
+                TransitionInDays: 90
+            ExpirationInDays: 2555
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 365
+          - Id: AbortIncompleteMultipartUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  CloudTrailLogBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: CreateCloudTrail
+    Properties:
+      Bucket: !Ref CloudTrailLogBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: CloudTrailAclCheck
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:GetBucketAcl
+            Resource: !GetAtt CloudTrailLogBucket.Arn
+            Condition:
+              StringEquals:
+                "aws:SourceArn": !Sub "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${ProjectName}-${Environment}"
+          - Sid: CloudTrailWrite
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:PutObject
+            Resource: !Sub "${CloudTrailLogBucket.Arn}/AWSLogs/${AWS::AccountId}/*"
+            Condition:
+              StringEquals:
+                "s3:x-amz-acl": bucket-owner-full-control
+                "aws:SourceArn": !Sub "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${ProjectName}-${Environment}"
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt CloudTrailLogBucket.Arn
+              - !Sub "${CloudTrailLogBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": false
+
+  CloudTrailLogGroup:
+    Type: AWS::Logs::LogGroup
+    Condition: CreateCloudTrail
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/cloudtrail/${ProjectName}/${Environment}"
+      KmsKeyId:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      RetentionInDays: !Ref CloudTrailRetentionDays
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  CloudTrailCloudWatchRole:
+    Type: AWS::IAM::Role
+    Condition: CreateCloudTrail
+    Properties:
+      RoleName: !Sub "${ProjectName}-${Environment}-cloudtrail-logs"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PublishTrailLogs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !GetAtt CloudTrailLogGroup.Arn
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  AuditTrail:
+    Type: AWS::CloudTrail::Trail
+    Condition: CreateCloudTrail
+    DependsOn: CloudTrailLogBucketPolicy
+    Properties:
+      TrailName: !Sub "${ProjectName}-${Environment}"
+      S3BucketName: !Ref CloudTrailLogBucket
+      KMSKeyId:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      CloudWatchLogsLogGroupArn: !GetAtt CloudTrailLogGroup.Arn
+      CloudWatchLogsRoleArn: !GetAtt CloudTrailCloudWatchRole.Arn
+      EnableLogFileValidation: true
+      IncludeGlobalServiceEvents: true
+      IsLogging: true
+      IsMultiRegionTrail: true
+      EventSelectors:
+        - IncludeManagementEvents: true
+          ReadWriteType: All
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  ConfigDeliveryBucket:
+    Type: AWS::S3::Bucket
+    Condition: CreateAwsConfig
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${ProjectName}-${Environment}-${AWS::AccountId}-${AWS::Region}-config"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID:
+                Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+            BucketKeyEnabled: true
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: RetainConfigHistory
+            Status: Enabled
+            Transitions:
+              - StorageClass: STANDARD_IA
+                TransitionInDays: 30
+            ExpirationInDays: 1095
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 365
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  ConfigDeliveryBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: CreateAwsConfig
+    Properties:
+      Bucket: !Ref ConfigDeliveryBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ConfigBucketPermissionsCheck
+            Effect: Allow
+            Principal:
+              Service: config.amazonaws.com
+            Action:
+              - s3:GetBucketAcl
+              - s3:ListBucket
+            Resource: !GetAtt ConfigDeliveryBucket.Arn
+            Condition:
+              StringEquals:
+                "AWS:SourceAccount": !Ref AWS::AccountId
+          - Sid: ConfigBucketDelivery
+            Effect: Allow
+            Principal:
+              Service: config.amazonaws.com
+            Action: s3:PutObject
+            Resource: !Sub "${ConfigDeliveryBucket.Arn}/AWSLogs/${AWS::AccountId}/Config/*"
+            Condition:
+              StringEquals:
+                "s3:x-amz-acl": bucket-owner-full-control
+                "AWS:SourceAccount": !Ref AWS::AccountId
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt ConfigDeliveryBucket.Arn
+              - !Sub "${ConfigDeliveryBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": false
+
+  ConfigRecorderRole:
+    Type: AWS::IAM::Role
+    Condition: CreateAwsConfig
+    Properties:
+      RoleName: !Sub "${ProjectName}-${Environment}-config"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: config.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWS_ConfigRole"
+      Policies:
+        - PolicyName: DeliverConfigSnapshots
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetBucketAcl
+                  - s3:ListBucket
+                Resource: !GetAtt ConfigDeliveryBucket.Arn
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${ConfigDeliveryBucket.Arn}/AWSLogs/${AWS::AccountId}/Config/*"
+              - Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:GenerateDataKey
+                Resource:
+                  Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  ConfigDeliveryChannel:
+    Type: AWS::Config::DeliveryChannel
+    Condition: CreateAwsConfig
+    DependsOn: ConfigDeliveryBucketPolicy
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}"
+      S3BucketName: !Ref ConfigDeliveryBucket
+      S3KmsKeyArn:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      ConfigSnapshotDeliveryProperties:
+        DeliveryFrequency: !Ref ConfigSnapshotFrequency
+
+  ConfigurationRecorder:
+    Type: AWS::Config::ConfigurationRecorder
+    Condition: CreateAwsConfig
+    DependsOn: ConfigDeliveryChannel
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}"
+      RoleARN: !GetAtt ConfigRecorderRole.Arn
+      RecordingGroup:
+        AllSupported: true
+        IncludeGlobalResourceTypes: true
+      RecordingMode:
+        RecordingFrequency: CONTINUOUS
+
+  RdsStorageEncryptedRule:
+    Type: AWS::Config::ConfigRule
+    Condition: CreateAwsConfig
+    DependsOn: ConfigurationRecorder
+    Properties:
+      ConfigRuleName: !Sub "${ProjectName}-${Environment}-rds-storage-encrypted"
+      Source:
+        Owner: AWS
+        SourceIdentifier: RDS_STORAGE_ENCRYPTED
+  RdsPublicAccessRule:
+    Type: AWS::Config::ConfigRule
+    Condition: CreateAwsConfig
+    DependsOn: ConfigurationRecorder
+    Properties:
+      ConfigRuleName: !Sub "${ProjectName}-${Environment}-rds-no-public-access"
+      Source:
+        Owner: AWS
+        SourceIdentifier: RDS_INSTANCE_PUBLIC_ACCESS_CHECK
+  S3PublicReadRule:
+    Type: AWS::Config::ConfigRule
+    Condition: CreateAwsConfig
+    DependsOn: ConfigurationRecorder
+    Properties:
+      ConfigRuleName: !Sub "${ProjectName}-${Environment}-s3-no-public-read"
+      Source:
+        Owner: AWS
+        SourceIdentifier: S3_BUCKET_PUBLIC_READ_PROHIBITED
+  CloudTrailEnabledRule:
+    Type: AWS::Config::ConfigRule
+    Condition: CreateAwsConfig
+    DependsOn: ConfigurationRecorder
+    Properties:
+      ConfigRuleName: !Sub "${ProjectName}-${Environment}-cloudtrail-enabled"
+      Source:
+        Owner: AWS
+        SourceIdentifier: CLOUD_TRAIL_ENABLED
+  VpcFlowLogsRule:
+    Type: AWS::Config::ConfigRule
+    Condition: CreateAwsConfig
+    DependsOn: ConfigurationRecorder
+    Properties:
+      ConfigRuleName: !Sub "${ProjectName}-${Environment}-vpc-flow-logs"
+      Source:
+        Owner: AWS
+        SourceIdentifier: VPC_FLOW_LOGS_ENABLED
+
+  CloudFrontWafLogGroup:
+    Type: AWS::Logs::LogGroup
+    Condition: CreateCloudFrontWaf
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "aws-waf-logs-${ProjectName}-${Environment}-cloudfront"
+      RetentionInDays: !Ref WafLogRetentionDays
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  CloudFrontWebAcl:
+    Type: AWS::WAFv2::WebACL
+    Condition: CreateCloudFrontWaf
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-cloudfront"
+      Description: CloudOps CloudFront managed-rule and rate-limit policy.
+      Scope: CLOUDFRONT
+      DefaultAction:
+        Allow: {}
+      Rules:
+        - Name: AWSManagedCommonRuleSet
+          Priority: 0
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesCommonRuleSet
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: common
+            SampledRequestsEnabled: true
+        - Name: AWSManagedKnownBadInputsRuleSet
+          Priority: 1
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesKnownBadInputsRuleSet
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: known-bad-inputs
+            SampledRequestsEnabled: true
+        - Name: AWSManagedSQLiRuleSet
+          Priority: 2
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesSQLiRuleSet
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: sqli
+            SampledRequestsEnabled: true
+        - Name: AWSManagedAmazonIpReputationList
+          Priority: 3
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesAmazonIpReputationList
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: ip-reputation
+            SampledRequestsEnabled: true
+        - Name: PerIpRateLimit
+          Priority: 4
+          Action:
+            Block: {}
+          Statement:
+            RateBasedStatement:
+              AggregateKeyType: IP
+              Limit: !Ref WafRateLimit
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: rate-limit
+            SampledRequestsEnabled: true
+      VisibilityConfig:
+        CloudWatchMetricsEnabled: true
+        MetricName: !Sub "${ProjectName}-${Environment}-cloudfront"
+        SampledRequestsEnabled: true
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  CloudFrontWafLogging:
+    Type: AWS::WAFv2::LoggingConfiguration
+    Condition: CreateCloudFrontWaf
+    Properties:
+      ResourceArn: !GetAtt CloudFrontWebAcl.Arn
+      LogDestinationConfigs:
+        - !GetAtt CloudFrontWafLogGroup.Arn
+      LoggingFilter:
+        DefaultBehavior: KEEP
+        Filters:
+          - Behavior: KEEP
+            Requirement: MEETS_ANY
+            Conditions:
+              - ActionCondition:
+                  Action: BLOCK
+      RedactedFields:
+        - SingleHeader:
+            Name: authorization
+        - SingleHeader:
+            Name: cookie
+
+  RegionalWafLogGroup:
+    Type: AWS::Logs::LogGroup
+    Condition: CreateRegionalWaf
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "aws-waf-logs-${ProjectName}-${Environment}-alb"
+      KmsKeyId:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      RetentionInDays: !Ref WafLogRetentionDays
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  RegionalWebAcl:
+    Type: AWS::WAFv2::WebACL
+    Condition: CreateRegionalWaf
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-alb"
+      Description: Optional defense-in-depth policy for the regional ALB.
+      Scope: REGIONAL
+      DefaultAction:
+        Allow: {}
+      Rules:
+        - Name: AWSManagedCommonRuleSet
+          Priority: 0
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesCommonRuleSet
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: regional-common
+            SampledRequestsEnabled: true
+        - Name: AWSManagedKnownBadInputsRuleSet
+          Priority: 1
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesKnownBadInputsRuleSet
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: regional-known-bad
+            SampledRequestsEnabled: true
+        - Name: AWSManagedSQLiRuleSet
+          Priority: 2
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesSQLiRuleSet
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: regional-sqli
+            SampledRequestsEnabled: true
+        - Name: AWSManagedAmazonIpReputationList
+          Priority: 3
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesAmazonIpReputationList
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: regional-ip-reputation
+            SampledRequestsEnabled: true
+        - Name: PerIpRateLimit
+          Priority: 4
+          Action:
+            Block: {}
+          Statement:
+            RateBasedStatement:
+              AggregateKeyType: IP
+              Limit: !Ref WafRateLimit
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: regional-rate-limit
+            SampledRequestsEnabled: true
+      VisibilityConfig:
+        CloudWatchMetricsEnabled: true
+        MetricName: !Sub "${ProjectName}-${Environment}-alb"
+        SampledRequestsEnabled: true
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  RegionalWafLogging:
+    Type: AWS::WAFv2::LoggingConfiguration
+    Condition: CreateRegionalWaf
+    Properties:
+      ResourceArn: !GetAtt RegionalWebAcl.Arn
+      LogDestinationConfigs:
+        - !GetAtt RegionalWafLogGroup.Arn
+      LoggingFilter:
+        DefaultBehavior: KEEP
+        Filters:
+          - Behavior: KEEP
+            Requirement: MEETS_ANY
+            Conditions:
+              - ActionCondition:
+                  Action: BLOCK
+      RedactedFields:
+        - SingleHeader:
+            Name: authorization
+        - SingleHeader:
+            Name: cookie
+
+  GuardDutyFindingRule:
+    Type: AWS::Events::Rule
+    Condition: IsRegionalMode
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-guardduty-findings"
+      Description: Route GuardDuty findings to security operations.
+      EventPattern:
+        source: [aws.guardduty]
+        detail-type: [GuardDuty Finding]
+      State: ENABLED
+      Targets:
+        - Id: SecurityTopic
+          Arn: !Ref SecurityNotificationTopic
+          DeadLetterConfig:
+            Arn: !GetAtt SecurityEventDeadLetterQueue.Arn
+        - Id: SecurityLog
+          Arn: !GetAtt SecurityEventLogGroup.Arn
+  SecurityHubFindingRule:
+    Type: AWS::Events::Rule
+    Condition: IsRegionalMode
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-securityhub-findings"
+      Description: Route imported Security Hub findings.
+      EventPattern:
+        source: [aws.securityhub]
+        detail-type:
+          - Security Hub Findings - Imported
+      State: ENABLED
+      Targets:
+        - Id: SecurityTopic
+          Arn: !Ref SecurityNotificationTopic
+          DeadLetterConfig:
+            Arn: !GetAtt SecurityEventDeadLetterQueue.Arn
+        - Id: SecurityLog
+          Arn: !GetAtt SecurityEventLogGroup.Arn
+  InspectorFindingRule:
+    Type: AWS::Events::Rule
+    Condition: IsRegionalMode
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-inspector-findings"
+      Description: Route Inspector v2 findings when Inspector is enabled manually or by the organization.
+      EventPattern:
+        source: [aws.inspector2]
+        detail-type:
+          - Inspector2 Finding
+      State: ENABLED
+      Targets:
+        - Id: SecurityTopic
+          Arn: !Ref SecurityNotificationTopic
+          DeadLetterConfig:
+            Arn: !GetAtt SecurityEventDeadLetterQueue.Arn
+        - Id: SecurityLog
+          Arn: !GetAtt SecurityEventLogGroup.Arn
+  ConfigComplianceRule:
+    Type: AWS::Events::Rule
+    Condition: IsRegionalMode
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-config-compliance"
+      Description: Route AWS Config non-compliance changes.
+      EventPattern:
+        source: [aws.config]
+        detail-type:
+          - Config Rules Compliance Change
+        detail:
+          newEvaluationResult:
+            complianceType: [NON_COMPLIANT]
+      State: ENABLED
+      Targets:
+        - Id: SecurityTopic
+          Arn: !Ref SecurityNotificationTopic
+          DeadLetterConfig:
+            Arn: !GetAtt SecurityEventDeadLetterQueue.Arn
+        - Id: SecurityLog
+          Arn: !GetAtt SecurityEventLogGroup.Arn
+
+  ShieldAdvancedProtection:
+    Type: AWS::Shield::Protection
+    Condition: CreateShieldAdvancedProtection
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-protected-resource"
+      ResourceArn: !Ref ShieldProtectedResourceArn
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+Outputs:
+  SecurityNotificationTopicArn:
+    Condition: IsRegionalMode
+    Value: !Ref SecurityNotificationTopic
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-SecurityNotificationTopicArn"
+  CloudFrontWebAclArn:
+    Condition: CreateCloudFrontWaf
+    Description: Pass this us-east-1 ARN to the regional frontend stack.
+    Value: !GetAtt CloudFrontWebAcl.Arn
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-CloudFrontWebAclArn"
+  CloudFrontWebAclName:
+    Condition: CreateCloudFrontWaf
+    Value: !Sub "${ProjectName}-${Environment}-cloudfront"
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-CloudFrontWebAclName"
+  RegionalWebAclArn:
+    Condition: CreateRegionalWaf
+    Value: !GetAtt RegionalWebAcl.Arn
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-RegionalWebAclArn"
+  CloudTrailArn:
+    Condition: CreateCloudTrail
+    Value: !GetAtt AuditTrail.Arn
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-CloudTrailArn"
+  CloudTrailBucketName:
+    Condition: CreateCloudTrail
+    Value: !Ref CloudTrailLogBucket
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-CloudTrailBucketName"
+  ConfigBucketName:
+    Condition: CreateAwsConfig
+    Value: !Ref ConfigDeliveryBucket
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-ConfigBucketName"
+  SecurityEventLogGroupName:
+    Condition: IsRegionalMode
+    Value: !Ref SecurityEventLogGroup
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-SecurityEventLogGroupName"

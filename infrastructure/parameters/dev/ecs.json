@@ -1,0 +1,23 @@
+[
+  {"ParameterKey": "ProjectName", "ParameterValue": "cloudops-command-center"},
+  {"ParameterKey": "Environment", "ParameterValue": "dev"},
+  {"ParameterKey": "Owner", "ParameterValue": "CloudOps"},
+  {"ParameterKey": "CostCentre", "ParameterValue": "REPLACE_WITH_COST_CENTRE"},
+  {"ParameterKey": "ImageTag", "ParameterValue": "bootstrap"},
+  {"ParameterKey": "ContainerPort", "ParameterValue": "5000"},
+  {"ParameterKey": "HealthCheckPath", "ParameterValue": "/healthcheck"},
+  {"ParameterKey": "TaskCpu", "ParameterValue": "256"},
+  {"ParameterKey": "TaskMemory", "ParameterValue": "512"},
+  {"ParameterKey": "BootstrapMode", "ParameterValue": "enabled"},
+  {"ParameterKey": "DesiredCount", "ParameterValue": "1"},
+  {"ParameterKey": "MinimumCount", "ParameterValue": "1"},
+  {"ParameterKey": "MaximumCount", "ParameterValue": "2"},
+  {"ParameterKey": "EnableContainerInsights", "ParameterValue": "true"},
+  {"ParameterKey": "EnableEcsExec", "ParameterValue": "true"},
+  {"ParameterKey": "AlbCertificateArn", "ParameterValue": ""},
+  {"ParameterKey": "CloudFrontOriginFacingPrefixListId", "ParameterValue": ""},
+  {"ParameterKey": "EnableAlbDeletionProtection", "ParameterValue": "false"},
+  {"ParameterKey": "EnableRegionalWafAssociation", "ParameterValue": "false"},
+  {"ParameterKey": "ApplicationLogRetentionDays", "ParameterValue": "14"},
+  {"ParameterKey": "AlbLogRetentionDays", "ParameterValue": "30"}
+]

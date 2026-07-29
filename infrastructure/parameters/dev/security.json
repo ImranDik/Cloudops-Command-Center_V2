@@ -1,0 +1,17 @@
+[
+  {"ParameterKey": "ProjectName", "ParameterValue": "cloudops-command-center"},
+  {"ParameterKey": "Environment", "ParameterValue": "dev"},
+  {"ParameterKey": "DeploymentMode", "ParameterValue": "regional"},
+  {"ParameterKey": "Owner", "ParameterValue": "CloudOps"},
+  {"ParameterKey": "CostCentre", "ParameterValue": "REPLACE_WITH_COST_CENTRE"},
+  {"ParameterKey": "EnableGuardDuty", "ParameterValue": "false"},
+  {"ParameterKey": "EnableSecurityHub", "ParameterValue": "false"},
+  {"ParameterKey": "EnableSecurityHubStandard", "ParameterValue": "false"},
+  {"ParameterKey": "EnableCloudTrail", "ParameterValue": "true"},
+  {"ParameterKey": "EnableAwsConfig", "ParameterValue": "false"},
+  {"ParameterKey": "EnableRegionalWaf", "ParameterValue": "false"},
+  {"ParameterKey": "NotificationEmail", "ParameterValue": "REPLACE_WITH_NOTIFICATION_EMAIL"},
+  {"ParameterKey": "SecurityEventRetentionDays", "ParameterValue": "30"},
+  {"ParameterKey": "CloudTrailRetentionDays", "ParameterValue": "90"},
+  {"ParameterKey": "WafLogRetentionDays", "ParameterValue": "14"}
+]

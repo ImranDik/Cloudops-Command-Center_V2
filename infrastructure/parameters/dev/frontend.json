@@ -1,0 +1,15 @@
+[
+  {"ParameterKey": "ProjectName", "ParameterValue": "cloudops-command-center"},
+  {"ParameterKey": "Environment", "ParameterValue": "dev"},
+  {"ParameterKey": "Owner", "ParameterValue": "CloudOps"},
+  {"ParameterKey": "CostCentre", "ParameterValue": "REPLACE_WITH_COST_CENTRE"},
+  {"ParameterKey": "DomainName", "ParameterValue": ""},
+  {"ParameterKey": "HostedZoneId", "ParameterValue": ""},
+  {"ParameterKey": "CloudFrontCertificateArn", "ParameterValue": ""},
+  {"ParameterKey": "EnableWwwAlias", "ParameterValue": "false"},
+  {"ParameterKey": "BackendOriginProtocolPolicy", "ParameterValue": "http-only"},
+  {"ParameterKey": "EnableIpv6", "ParameterValue": "true"},
+  {"ParameterKey": "PriceClass", "ParameterValue": "PriceClass_100"},
+  {"ParameterKey": "EnableCloudFrontAccessLogging", "ParameterValue": "false"},
+  {"ParameterKey": "CloudFrontWebAclArn", "ParameterValue": ""}
+]
