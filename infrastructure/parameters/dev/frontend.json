@@ -11,5 +11,6 @@
   {"ParameterKey": "EnableIpv6", "ParameterValue": "true"},
   {"ParameterKey": "PriceClass", "ParameterValue": "PriceClass_100"},
   {"ParameterKey": "EnableCloudFrontAccessLogging", "ParameterValue": "false"},
+  {"ParameterKey": "ContentSecurityPolicy", "ParameterValue": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"},
   {"ParameterKey": "CloudFrontWebAclArn", "ParameterValue": ""}
 ]

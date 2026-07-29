@@ -110,7 +110,7 @@ Parameters:
     ConstraintDescription: Supply the ARN exported by the us-east-1 edge security stack.
   ContentSecurityPolicy:
     Type: String
-    Default: "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+    Default: "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
     MinLength: 10
     MaxLength: 1783
 
