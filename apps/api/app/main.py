@@ -24,7 +24,8 @@ def create_app():
     app.config["JWT_TOKEN_LOCATION"] = ["headers"]
 
     logging.getLogger(__name__).info(
-        "Using database: %s", app.config["SQLALCHEMY_DATABASE_URI"]
+        "Database configuration loaded for environment %s",
+        Config.ENVIRONMENT,
     )
     CORS(app, origins=[
         "http://localhost:5173",
