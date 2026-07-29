@@ -84,6 +84,8 @@ function isJumperCompletionMessage(
     && (result.final_score ?? -1) >= 0
     && Number.isInteger(result.coins_earned)
     && (result.coins_earned ?? -1) >= 0
+    && Number.isInteger(result.game_coin_balance)
+    && (result.game_coin_balance ?? -1) >= 0
     && result.completed === true
   );
 }
@@ -106,6 +108,16 @@ function PlayGamePage() {
   const [resultNotice, setResultNotice] = useState<ResultNotice | null>(null);
   const gameFrameRef = useRef<HTMLIFrameElement>(null);
   const processedResultIds = useRef(new Set<string>());
+  const resultAcknowledgements = useRef(
+    new Map<
+      string,
+      {
+        ok: boolean;
+        leaderboard_reset?: boolean;
+        error?: string;
+      }
+    >(),
+  );
 
   const gameUrl = useMemo(
     () => manifest?.entryPoint || defaultGameUrl,
@@ -196,6 +208,12 @@ function PlayGamePage() {
 
       const result = event.data.result;
       if (processedResultIds.current.has(result.client_result_id)) {
+        const acknowledgement = resultAcknowledgements.current.get(
+          result.client_result_id,
+        );
+        if (acknowledgement) {
+          acknowledgeResult(result.client_result_id, acknowledgement);
+        }
         return;
       }
       processedResultIds.current.add(result.client_result_id);
@@ -208,16 +226,28 @@ function PlayGamePage() {
       void submitJumperResult(result)
         .then((analytics) => {
           const reset = analytics.leaderboard_reset?.triggered === true;
+          const acknowledgement = {
+            ok: true,
+            leaderboard_reset: reset,
+          };
+          resultAcknowledgements.current.set(
+            result.client_result_id,
+            acknowledgement,
+          );
+          if (resultAcknowledgements.current.size > 100) {
+            const oldestResultId =
+              resultAcknowledgements.current.keys().next().value;
+            if (typeof oldestResultId === "string") {
+              resultAcknowledgements.current.delete(oldestResultId);
+            }
+          }
           setResultNotice({
             state: "success",
             message: reset
               ? `Saved ${result.level_name}: ${result.coins_earned} coins, ${formatRunTime(result.completion_time)}, score ${result.final_score.toLocaleString()}. You reached #1, so your coin balance reset and you moved to the bottom.`
               : `Saved ${result.level_name}: ${result.coins_earned} coins, ${formatRunTime(result.completion_time)}, score ${result.final_score.toLocaleString()}. Your leaderboard rank is now #${analytics.current_player.rank}.`,
           });
-          acknowledgeResult(result.client_result_id, {
-            ok: true,
-            leaderboard_reset: reset,
-          });
+          acknowledgeResult(result.client_result_id, acknowledgement);
         })
         .catch((error: unknown) => {
           processedResultIds.current.delete(result.client_result_id);

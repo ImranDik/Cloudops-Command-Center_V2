@@ -40,10 +40,23 @@ export type JumperLeaderboardReset = {
   reset_count: number;
 };
 
+export type JumperRun = {
+  id: number;
+  score: number;
+  coins: number;
+  level: number;
+  level_name: string;
+  completion_time: number;
+  completed: boolean;
+  client_result_id: string | null;
+  occurred_at: string;
+};
+
 export type JumperAnalyticsResponse = {
   player: JumperPlayerStats;
   current_player: JumperLeaderboardPlayer;
   leaderboard: JumperLeaderboardPlayer[];
+  recent_runs: JumperRun[];
   leaderboard_reset: JumperLeaderboardReset | null;
 };
 
@@ -55,6 +68,7 @@ type JumperApiAnalyticsResponse = {
   player: JumperPlayerStats;
   player_rank: number | null;
   leaderboard: JumperApiLeaderboardPlayer[];
+  recent_runs?: JumperRun[];
   leaderboard_reset?: JumperLeaderboardReset;
 };
 
@@ -65,6 +79,7 @@ export type SubmitJumperResultInput = {
   completion_time: number;
   final_score: number;
   coins_earned: number;
+  game_coin_balance?: number;
   completed?: boolean;
 };
 
@@ -103,6 +118,7 @@ function normalizeAnalytics(
       is_current_user: true,
     },
     leaderboard,
+    recent_runs: response.recent_runs ?? [],
     leaderboard_reset: response.leaderboard_reset ?? null,
   };
 }
