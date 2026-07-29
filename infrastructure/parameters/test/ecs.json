@@ -8,6 +8,8 @@
   {"ParameterKey": "HealthCheckPath", "ParameterValue": "/healthcheck"},
   {"ParameterKey": "TaskCpu", "ParameterValue": "512"},
   {"ParameterKey": "TaskMemory", "ParameterValue": "1024"},
+  {"ParameterKey": "OpenAIApiKeySecretArn", "ParameterValue": ""},
+  {"ParameterKey": "OpenAIModel", "ParameterValue": "gpt-5-mini"},
   {"ParameterKey": "BootstrapMode", "ParameterValue": "enabled"},
   {"ParameterKey": "DesiredCount", "ParameterValue": "2"},
   {"ParameterKey": "MinimumCount", "ParameterValue": "1"},

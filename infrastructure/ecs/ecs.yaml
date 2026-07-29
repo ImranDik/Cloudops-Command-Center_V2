@@ -24,6 +24,11 @@ Metadata:
           - TaskCpu
           - TaskMemory
       - Label:
+          default: Help assistant
+        Parameters:
+          - OpenAIApiKeySecretArn
+          - OpenAIModel
+      - Label:
           default: Service capacity
         Parameters:
           - BootstrapMode
@@ -105,6 +110,18 @@ Parameters:
     Type: String
     Default: "512"
     AllowedValues: ["512", "1024", "2048", "3072", "4096", "5120", "6144", "7168", "8192", "16384", "30720"]
+  OpenAIApiKeySecretArn:
+    Type: String
+    Default: ""
+    MaxLength: 2048
+    AllowedPattern: "^$|^arn:[a-z0-9-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+$"
+    ConstraintDescription: Supply a Secrets Manager secret ARN containing only the OpenAI API key, or leave empty for local knowledge mode.
+  OpenAIModel:
+    Type: String
+    Default: gpt-5-mini
+    MinLength: 1
+    MaxLength: 64
+    AllowedPattern: "^[A-Za-z0-9._-]+$"
   BootstrapMode:
     Type: String
     Default: enabled
@@ -217,6 +234,7 @@ Conditions:
   UseRequestCountScaling: !And
     - !Condition IsActiveMode
     - !Equals [!Ref EnableRequestCountScaling, "true"]
+  HasOpenAIApiKeySecret: !Not [!Equals [!Ref OpenAIApiKeySecretArn, ""]]
 
 Resources:
   BackendRepository:
@@ -404,6 +422,10 @@ Resources:
                 Resource:
                   - !Ref ApplicationSecret
                   - Fn::ImportValue: !Sub "${ProjectName}-${Environment}-DatabaseSecretArn"
+                  - !If
+                    - HasOpenAIApiKeySecret
+                    - !Ref OpenAIApiKeySecretArn
+                    - !Ref AWS::NoValue
               - Sid: DecryptApplicationSecrets
                 Effect: Allow
                 Action: kms:Decrypt
@@ -515,6 +537,8 @@ Resources:
                 Fn::ImportValue: !Sub "${ProjectName}-${Environment}-DatabaseName"
             - Name: DB_SSLMODE
               Value: require
+            - Name: OPENAI_MODEL
+              Value: !Ref OpenAIModel
           Secrets:
             - Name: DB_USERNAME
               ValueFrom:
@@ -530,6 +554,11 @@ Resources:
                       Fn::ImportValue: !Sub "${ProjectName}-${Environment}-DatabaseSecretArn"
             - Name: JWT_SECRET_KEY
               ValueFrom: !Sub "${ApplicationSecret}:jwtSecret::"
+            - !If
+              - HasOpenAIApiKeySecret
+              - Name: OPENAI_API_KEY
+                ValueFrom: !Ref OpenAIApiKeySecretArn
+              - !Ref AWS::NoValue
           HealthCheck:
             Command:
               - CMD-SHELL

@@ -1,0 +1,498 @@
+.jumper-play-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: #e2e8f0;
+}
+
+.jumper-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(220px, 0.55fr);
+  align-items: center;
+  min-height: 300px;
+  overflow: hidden;
+  padding: clamp(28px, 5vw, 54px);
+  border: 1px solid rgba(96, 165, 250, 0.22);
+  border-radius: 24px;
+  background:
+    linear-gradient(120deg, rgba(7, 16, 38, 0.98), rgba(15, 34, 70, 0.92)),
+    #07101f;
+  box-shadow: 0 24px 70px rgba(2, 6, 23, 0.32);
+  isolation: isolate;
+}
+
+.jumper-hero::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 36px 36px;
+  content: "";
+  mask-image: linear-gradient(to right, black, transparent 75%);
+}
+
+.jumper-hero-glow {
+  position: absolute;
+  z-index: -1;
+  border-radius: 999px;
+  filter: blur(8px);
+  opacity: 0.55;
+}
+
+.jumper-hero-glow-one {
+  right: -90px;
+  top: -100px;
+  width: 330px;
+  height: 330px;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.72), transparent 70%);
+}
+
+.jumper-hero-glow-two {
+  bottom: -170px;
+  left: 26%;
+  width: 360px;
+  height: 360px;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.42), transparent 70%);
+}
+
+.jumper-hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 720px;
+}
+
+.jumper-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 16px;
+  padding: 7px 11px;
+  border: 1px solid rgba(96, 165, 250, 0.22);
+  border-radius: 999px;
+  color: #bfdbfe;
+  background: rgba(59, 130, 246, 0.09);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.jumper-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 5px rgba(52, 211, 153, 0.1), 0 0 18px rgba(52, 211, 153, 0.7);
+}
+
+.jumper-hero h1 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: clamp(34px, 5vw, 58px);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+}
+
+.jumper-hero p {
+  max-width: 650px;
+  margin: 18px 0 0;
+  color: #a8b7ce;
+  font-size: 16px;
+  line-height: 1.72;
+}
+
+.jumper-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.jumper-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.jumper-button:hover {
+  transform: translateY(-2px);
+}
+
+.jumper-button-primary {
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--app-accent, #3b82f6), #6366f1);
+  box-shadow: 0 12px 30px rgba(59, 130, 246, 0.25);
+}
+
+.jumper-button-secondary {
+  color: #dbeafe;
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.62);
+}
+
+.jumper-hero-art {
+  position: relative;
+  display: grid;
+  width: min(250px, 100%);
+  aspect-ratio: 1;
+  place-items: center;
+  justify-self: end;
+}
+
+.jumper-orbit {
+  position: absolute;
+  border: 1px solid rgba(96, 165, 250, 0.24);
+  border-radius: 50%;
+}
+
+.jumper-orbit-outer {
+  inset: 0;
+  animation: jumper-spin 22s linear infinite;
+}
+
+.jumper-orbit-outer::before,
+.jumper-orbit-inner::before {
+  position: absolute;
+  top: 50%;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #60a5fa;
+  box-shadow: 0 0 18px #60a5fa;
+  content: "";
+}
+
+.jumper-orbit-inner {
+  inset: 26px;
+  border-style: dashed;
+  animation: jumper-spin 15s linear infinite reverse;
+}
+
+.jumper-game-mark {
+  display: grid;
+  width: 112px;
+  height: 112px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 32px;
+  color: #ffffff;
+  background: linear-gradient(145deg, #2563eb, #4f46e5);
+  box-shadow: 0 22px 55px rgba(37, 99, 235, 0.35);
+  font-size: 30px;
+  font-weight: 950;
+  letter-spacing: -0.05em;
+  transform: rotate(-7deg);
+}
+
+.jumper-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.jumper-stat-card {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.72);
+  box-shadow: 0 10px 30px rgba(2, 6, 23, 0.12);
+}
+
+.jumper-stat-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 11px;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.12);
+}
+
+.jumper-stat-card div {
+  min-width: 0;
+}
+
+.jumper-stat-card div > span {
+  display: block;
+  margin-bottom: 4px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.jumper-stat-card strong {
+  display: block;
+  overflow: hidden;
+  color: #e2e8f0;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jumper-game-shell {
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  border-radius: 20px;
+  background: #020617;
+  box-shadow: 0 24px 70px rgba(2, 6, 23, 0.3);
+}
+
+.jumper-game-shell.is-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  border: 0;
+  border-radius: 0;
+}
+
+.jumper-game-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 62px;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(9, 16, 31, 0.98);
+}
+
+.jumper-toolbar-title {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.jumper-toolbar-title div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.jumper-toolbar-title strong {
+  color: #f8fafc;
+  font-size: 13px;
+}
+
+.jumper-toolbar-title div span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.jumper-status-light {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #64748b;
+}
+
+.jumper-status-loading {
+  background: #fbbf24;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.65);
+}
+
+.jumper-status-ready {
+  background: #34d399;
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.65);
+}
+
+.jumper-status-unavailable {
+  background: #fb7185;
+  box-shadow: 0 0 14px rgba(251, 113, 133, 0.65);
+}
+
+.jumper-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jumper-toolbar-actions button {
+  padding: 8px 11px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 9px;
+  color: #cbd5e1;
+  background: rgba(30, 41, 59, 0.66);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.jumper-toolbar-actions button:hover {
+  color: #ffffff;
+  background: rgba(51, 65, 85, 0.85);
+}
+
+.jumper-frame-wrap {
+  position: relative;
+  min-height: 680px;
+}
+
+.jumper-game-frame {
+  display: block;
+  width: 100%;
+  height: 680px;
+  border: 0;
+  background: #000000;
+}
+
+.is-expanded .jumper-game-frame,
+.is-expanded .jumper-frame-wrap {
+  height: calc(100vh - 62px);
+  min-height: 0;
+}
+
+.jumper-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #e2e8f0;
+  background: radial-gradient(circle at center, #101c38, #020617 70%);
+}
+
+.jumper-loading-overlay span:last-child {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.jumper-spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid rgba(96, 165, 250, 0.18);
+  border-top-color: #60a5fa;
+  border-radius: 50%;
+  animation: jumper-spin 0.9s linear infinite;
+}
+
+.jumper-game-placeholder {
+  position: relative;
+  display: grid;
+  min-height: 520px;
+  overflow: hidden;
+  place-items: center;
+  padding: 40px 20px;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(37, 99, 235, 0.17), transparent 42%),
+    #020617;
+}
+
+.jumper-placeholder-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.55;
+  background-image:
+    linear-gradient(rgba(59, 130, 246, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59, 130, 246, 0.08) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform: perspective(650px) rotateX(58deg) scale(1.6) translateY(20%);
+  transform-origin: center bottom;
+}
+
+.jumper-placeholder-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  max-width: 560px;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.jumper-placeholder-icon {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 20px;
+  place-items: center;
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  border-radius: 22px;
+  color: #ffffff;
+  background: linear-gradient(145deg, rgba(37, 99, 235, 0.9), rgba(79, 70, 229, 0.9));
+  box-shadow: 0 20px 50px rgba(37, 99, 235, 0.25);
+  font-size: 26px;
+}
+
+.jumper-placeholder-content h2 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: clamp(26px, 4vw, 38px);
+  letter-spacing: -0.03em;
+}
+
+.jumper-placeholder-content p {
+  margin: 14px 0 24px;
+  color: #94a3b8;
+  line-height: 1.65;
+}
+
+@keyframes jumper-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 1050px) {
+  .jumper-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .jumper-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .jumper-hero-art {
+    display: none;
+  }
+
+  .jumper-game-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .jumper-frame-wrap,
+  .jumper-game-frame {
+    min-height: 520px;
+    height: 520px;
+  }
+}
+
+@media (max-width: 560px) {
+  .jumper-stat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .jumper-hero-actions,
+  .jumper-button {
+    width: 100%;
+  }
+
+  .jumper-game-placeholder {
+    min-height: 420px;
+  }
+}

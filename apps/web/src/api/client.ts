@@ -1,9 +1,11 @@
+import { clearStoredSession } from "../services/portableSession";
+
 const DEFAULT_API_BASE_URL = "/api";
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL
 ).replace(/\/$/, "");
 const API_UNREACHABLE_MESSAGE =
-  "Unable to reach the API. Make sure the backend is running on http://127.0.0.1:5000.";
+  "Unable to reach the CloudOps API. Check the backend deployment and try again.";
 
 function buildApiUrl(path: string) {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
@@ -62,6 +64,17 @@ function getErrorMessage(
   return `${method} ${path} failed (${response.status} ${response.statusText})`;
 }
 
+function recoverFromExpiredSession(path: string, status: number) {
+  if (status !== 401 || path === "/login") {
+    return;
+  }
+
+  clearStoredSession();
+  if (window.location.pathname !== "/login") {
+    window.location.replace("/login");
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
@@ -76,6 +89,7 @@ export async function apiRequest<T>(
     const body = await parseResponseBody(response);
 
     if (!response.ok) {
+      recoverFromExpiredSession(path, response.status);
       throw new Error(getErrorMessage(path, response, body, method));
     }
 

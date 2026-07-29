@@ -1,0 +1,181 @@
+.jumper-launcher-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: calc(100vh - 40px);
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.82);
+}
+
+.jumper-launcher-sidebar {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 14px;
+  border-right: 1px solid rgba(148, 163, 184, 0.14);
+  background:
+    linear-gradient(
+      180deg,
+      rgba(15, 23, 42, 0.98),
+      rgba(2, 6, 23, 0.94)
+    );
+}
+
+.jumper-launcher-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 8px 22px;
+}
+
+.jumper-launcher-brand-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 13px;
+  color: #ffffff;
+  background: var(--app-accent, #3b82f6);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.jumper-launcher-brand div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.jumper-launcher-brand strong {
+  color: #f8fafc;
+}
+
+.jumper-launcher-brand div span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.jumper-launcher-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jumper-launcher-link {
+  padding: 11px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #94a3b8;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease;
+}
+
+.jumper-launcher-link:hover {
+  color: #f8fafc;
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.jumper-launcher-link.active {
+  color: #ffffff;
+  border-color: rgba(59, 130, 246, 0.25);
+  background: rgba(59, 130, 246, 0.16);
+}
+
+.jumper-launcher-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 14px 10px 4px;
+}
+
+.jumper-launcher-status-dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.12);
+}
+
+.jumper-launcher-status div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.jumper-launcher-status strong {
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.jumper-launcher-status div span {
+  color: #64748b;
+  font-size: 10px;
+}
+
+.jumper-launcher-content {
+  min-width: 0;
+  padding: 24px;
+}
+
+.jumper-launcher-breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.jumper-launcher-breadcrumbs a {
+  color: #60a5fa;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.jumper-launcher-breadcrumbs a:hover {
+  color: #93c5fd;
+  text-decoration: underline;
+}
+
+.jumper-launcher-breadcrumbs span[aria-current="page"] {
+  color: #e2e8f0;
+  font-weight: 700;
+}
+
+@media (max-width: 850px) {
+  .jumper-launcher-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .jumper-launcher-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  }
+
+  .jumper-launcher-navigation {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .jumper-launcher-status {
+    margin-top: 16px;
+  }
+}
+
+@media (max-width: 540px) {
+  .jumper-launcher-navigation {
+    grid-template-columns: 1fr;
+  }
+
+  .jumper-launcher-content {
+    padding: 16px;
+  }
+}

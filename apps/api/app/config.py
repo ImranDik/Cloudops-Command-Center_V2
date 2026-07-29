@@ -73,5 +73,13 @@ class Config:
         "LOCAL_BOOTSTRAP_DATABASE",
         "true",
     ).lower() in {"1", "true", "yes"}
+    OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+    OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-5-mini")
+    ASSISTANT_RATE_LIMIT_PER_MINUTE = int(
+        os.getenv("ASSISTANT_RATE_LIMIT_PER_MINUTE", "12")
+    )
+    ASSISTANT_REMOTE_TIMEOUT_SECONDS = int(
+        os.getenv("ASSISTANT_REMOTE_TIMEOUT_SECONDS", "25")
+    )
 
     DATABASE_URL = build_database_url()
