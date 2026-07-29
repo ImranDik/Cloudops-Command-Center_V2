@@ -1,0 +1,373 @@
+.jumper-analytics-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  color: #e2e8f0;
+}
+
+.jumper-analytics-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.jumper-analytics-header h1,
+.jumper-analytics-panel h2,
+.jumper-analytics-your-position h2 {
+  margin: 5px 0 8px;
+  color: #f8fafc;
+}
+
+.jumper-analytics-header p,
+.jumper-analytics-your-position p {
+  max-width: 720px;
+  margin: 0;
+  color: #94a3b8;
+  line-height: 1.65;
+}
+
+.jumper-analytics-eyebrow {
+  color: #60a5fa;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.jumper-analytics-primary-button {
+  padding: 11px 16px;
+  border: 1px solid rgba(96, 165, 250, 0.38);
+  border-radius: 10px;
+  color: #ffffff;
+  background: var(--app-accent, #3b82f6);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.jumper-analytics-primary-button:hover {
+  filter: brightness(1.08);
+}
+
+.jumper-analytics-primary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.jumper-analytics-error {
+  padding: 12px 14px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  border-radius: 10px;
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.25);
+}
+
+.jumper-analytics-profile-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px;
+  border: 1px solid rgba(96, 165, 250, 0.25);
+  border-radius: 16px;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(59, 130, 246, 0.16),
+      rgba(15, 23, 42, 0.78)
+    );
+}
+
+.jumper-analytics-profile-banner > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.jumper-analytics-profile-banner span,
+.jumper-analytics-profile-banner small {
+  color: #94a3b8;
+}
+
+.jumper-analytics-profile-banner strong {
+  color: #ffffff;
+  font-size: 22px;
+}
+
+.jumper-analytics-rank-badge {
+  display: flex;
+  min-width: 130px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 13px 18px;
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  border-radius: 13px;
+  background: rgba(15, 23, 42, 0.56);
+}
+
+.jumper-analytics-rank-badge strong {
+  color: #60a5fa;
+  font-size: 25px;
+}
+
+.jumper-analytics-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.jumper-analytics-metric-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+  padding: 17px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.jumper-analytics-metric-card > span {
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.jumper-analytics-metric-card strong {
+  overflow: hidden;
+  color: #f8fafc;
+  font-size: 21px;
+  text-overflow: ellipsis;
+}
+
+.jumper-analytics-metric-card small {
+  color: #64748b;
+}
+
+.jumper-analytics-panel,
+.jumper-analytics-your-position {
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.jumper-analytics-panel {
+  overflow: hidden;
+}
+
+.jumper-analytics-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 19px 20px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.13);
+}
+
+.jumper-analytics-panel-header h2 {
+  margin-bottom: 0;
+}
+
+.jumper-analytics-player-count {
+  padding: 7px 10px;
+  border-radius: 999px;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.12);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.jumper-analytics-table-wrapper {
+  max-height: 680px;
+  overflow: auto;
+}
+
+.jumper-analytics-table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.jumper-analytics-table th,
+.jumper-analytics-table td {
+  padding: 13px 16px;
+  text-align: left;
+}
+
+.jumper-analytics-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  color: #94a3b8;
+  background: #101827;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.jumper-analytics-table td {
+  border-top: 1px solid rgba(148, 163, 184, 0.1);
+  color: #cbd5e1;
+  font-size: 13px;
+}
+
+.jumper-analytics-table tbody tr:hover {
+  background: rgba(148, 163, 184, 0.06);
+}
+
+.jumper-analytics-current-row {
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.jumper-analytics-current-row td {
+  border-top-color: rgba(96, 165, 250, 0.24);
+  color: #ffffff;
+}
+
+.jumper-analytics-rank {
+  display: inline-flex;
+  min-width: 44px;
+  justify-content: center;
+  padding: 5px 8px;
+  border-radius: 8px;
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.1);
+  font-weight: 800;
+}
+
+.jumper-analytics-rank.rank-1 {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.18);
+}
+
+.jumper-analytics-rank.rank-2 {
+  color: #e2e8f0;
+  background: rgba(203, 213, 225, 0.16);
+}
+
+.jumper-analytics-rank.rank-3 {
+  color: #fdba74;
+  background: rgba(249, 115, 22, 0.15);
+}
+
+.jumper-analytics-player-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.jumper-analytics-avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 10px;
+  color: #ffffff;
+  background: rgba(59, 130, 246, 0.24);
+  font-weight: 900;
+}
+
+.jumper-analytics-player-name div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.jumper-analytics-player-name strong {
+  color: #f8fafc;
+}
+
+.jumper-analytics-player-name div span {
+  color: #60a5fa;
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.jumper-analytics-your-position {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 20px;
+}
+
+.jumper-analytics-position-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(80px, 1fr));
+  gap: 10px;
+}
+
+.jumper-analytics-position-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  border-radius: 11px;
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.jumper-analytics-position-stat span {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.jumper-analytics-position-stat strong {
+  color: #f8fafc;
+  font-size: 14px;
+}
+
+@media (max-width: 1180px) {
+  .jumper-analytics-metric-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .jumper-analytics-your-position {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .jumper-analytics-position-stats {
+    width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .jumper-analytics-header {
+    flex-direction: column;
+  }
+
+  .jumper-analytics-primary-button {
+    width: 100%;
+  }
+
+  .jumper-analytics-profile-banner {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .jumper-analytics-rank-badge {
+    align-items: flex-start;
+  }
+
+  .jumper-analytics-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .jumper-analytics-position-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .jumper-analytics-metric-grid,
+  .jumper-analytics-position-stats {
+    grid-template-columns: 1fr;
+  }
+}

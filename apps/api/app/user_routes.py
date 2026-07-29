@@ -2,8 +2,6 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 
 from .decorators.roles import admin_required
-from .services.user_service import create_user_record, get_all_users, get_user_by_id
-
 from .services.user_service import (
     create_user_record,
     get_all_users,
@@ -23,7 +21,7 @@ def delete_user_endpoint(user_id):
     if error:
         return jsonify({
             "error": error
-        }), 404
+        }), 400 if error.startswith("Password") or "passphrase" in error else 404
 
     return jsonify({
         "message": "User deleted successfully"
@@ -130,7 +128,7 @@ def create_user():
     if error:
         return jsonify({
             "error": error
-        }), 409
+        }), 400 if error.startswith("Password") or "passphrase" in error else 409
 
     return jsonify({
         "id": user.id,

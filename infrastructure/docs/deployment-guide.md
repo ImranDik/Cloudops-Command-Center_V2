@@ -136,6 +136,28 @@ aws cloudformation create-change-set \
 - Update source stacks before dependent stacks when an export changes.
 - Watch ECS circuit-breaker events, target health, alarms, and logs.
 
+## Optional: connect CloudOps Guide to OpenAI
+
+CloudOps Guide works immediately in verified local-knowledge mode. To enable
+remote AI answers, keep the API key on the backend:
+
+1. Open **AWS Secrets Manager** in **Asia Pacific (Sydney) /
+   ap-southeast-2**.
+2. Choose **Store a new secret** and **Other type of secret**.
+3. Use the **Plaintext** view and enter only the OpenAI API key. Do not use a
+   JSON object and do not put the key in a parameter file.
+4. Name the secret, for example
+   `cloudops-command-center/dev/openai-api-key`, and create it.
+5. Copy the secret ARN.
+6. Update the `cloudops-command-center-dev-ecs` stack with
+   `infrastructure/ecs/ecs.yaml`.
+7. Set **OpenAIApiKeySecretArn** to the copied ARN and leave
+   **OpenAIModel** as `gpt-5-mini`.
+8. Review and apply the change set. ECS creates a new task definition revision
+   and injects the key only into the backend container.
+
+Leave **OpenAIApiKeySecretArn** empty if local-knowledge mode is preferred.
+
 ## Publishing the Jumper 3D game
 
 The Jumper build is approximately 1 GiB and must not be committed to this
@@ -152,7 +174,7 @@ The game uses a Web Worker and WebAssembly for 3D model decoding. In the AWS
 console:
 
 1. Open **CloudFormation** in **Asia Pacific (Sydney) / ap-southeast-2**.
-2. Open the `cloudops-command-center-dev-frontend` stack.
+2. Open the `cloudops-dev-frontend` stack.
 3. Choose **Update → Replace current template**.
 4. Upload `infrastructure/frontend/frontend.yaml` from this repository.
 5. On **Specify stack details**, keep every existing value except
@@ -199,7 +221,7 @@ Preview the operation without changing AWS:
 ```powershell
 .\infrastructure\scripts\publish-jumper-game.ps1 `
   -GameBuildDirectory "$gameExport\dist" `
-  -FrontendStackName "cloudops-command-center-dev-frontend" `
+  -FrontendStackName "cloudops-dev-frontend" `
   -WhatIf
 ```
 
@@ -208,7 +230,7 @@ Publish the game:
 ```powershell
 .\infrastructure\scripts\publish-jumper-game.ps1 `
   -GameBuildDirectory "$gameExport\dist" `
-  -FrontendStackName "cloudops-command-center-dev-frontend" `
+  -FrontendStackName "cloudops-dev-frontend" `
   -Version "dev-2026-07-29"
 ```
 
@@ -220,12 +242,12 @@ files, writes `/game/game-manifest.json`, and invalidates `/game/*`.
 ### 4. Verify in the AWS console and browser
 
 1. Open **CloudFormation → Stacks →
-   cloudops-command-center-dev-frontend → Outputs** and copy
+   cloudops-dev-frontend → Outputs** and copy
    `ApplicationUrl`.
 2. Open `<ApplicationUrl>/game/game-manifest.json`. It should show
    `"name": "Jumper 3D"`.
 3. Open the application, sign in, then choose **GameOps → Game Launcher**.
-4. The game should load in the page. Use **Open full screen** for a separate
+4. The game should load in the page. Use **Open in new tab** for a separate
    browser tab.
 
 ## Deleting safely

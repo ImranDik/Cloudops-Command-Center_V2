@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)]
     [string]$GameBuildDirectory,
 
-    [string]$FrontendStackName = "cloudops-command-center-dev-frontend",
+    [string]$FrontendStackName = "cloudops-dev-frontend",
 
     [string]$Region = "ap-southeast-2",
 

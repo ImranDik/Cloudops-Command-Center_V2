@@ -4,6 +4,7 @@ from werkzeug.security import generate_password_hash
 
 from ..extensions import db
 from ..models import User
+from .password_policy import validate_password
 
 
 def get_all_users():
@@ -20,6 +21,14 @@ def user_exists(username, email):
 
 
 def create_user_record(username, email, password, role="viewer"):
+    normalized_password, password_error = validate_password(
+        password,
+        username,
+        email,
+    )
+    if password_error:
+        return None, password_error
+
     existing_user = user_exists(username, email)
 
     if existing_user:
@@ -28,7 +37,7 @@ def create_user_record(username, email, password, role="viewer"):
     user = User(
         username=username,
         email=email,
-        password_hash=generate_password_hash(password),
+        password_hash=generate_password_hash(normalized_password),
         role=role
     )
 
@@ -56,7 +65,14 @@ def update_user(user_id, data):
         user.role = data["role"]
 
     if "password" in data:
-        user.password_hash = generate_password_hash(data["password"])
+        normalized_password, password_error = validate_password(
+            data["password"],
+            data.get("username", user.username),
+            data.get("email", user.email),
+        )
+        if password_error:
+            return None, password_error
+        user.password_hash = generate_password_hash(normalized_password)
 
     db.session.commit()
 

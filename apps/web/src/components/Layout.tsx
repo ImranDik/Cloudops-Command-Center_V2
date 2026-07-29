@@ -189,6 +189,10 @@ export default function Layout({
                 {collapsed ? "Tickets" : "Incidents / Tickets"}
               </NavLink>
 
+              <NavLink to="/cloudops/faq" style={navStyle}>
+                {collapsed ? "FAQ" : "CloudOps FAQ"}
+              </NavLink>
+
               <NavLink to="/settings" style={navStyle}>
                 {collapsed ? "Setup" : "Settings"}
               </NavLink>
@@ -212,7 +216,7 @@ export default function Layout({
 
               {features.enableGameLauncher && (
                 <NavLink
-                  to="/game-launcher"
+                  to="/gameops/game-launcher"
                   style={gameNavStyle}
                 >
                   {collapsed ? "Launch" : "Game Launcher"}
@@ -358,6 +362,13 @@ export default function Layout({
                   )}
                 </div>
               )}
+
+              <NavLink
+                to="/gameops/faq"
+                style={gameNavStyle}
+              >
+                {collapsed ? "FAQ" : "GameOps FAQ"}
+              </NavLink>
 
               {features.enableAnalytics && (
                 <NavLink

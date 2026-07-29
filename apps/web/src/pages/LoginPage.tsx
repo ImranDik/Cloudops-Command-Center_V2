@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { login } from "../services/api";
 import { Link } from "react-router-dom";
+import { login } from "../services/api";
+import { markStoredSessionCurrent } from "../services/portableSession";
 
 interface LoginPageProps {
   onLogin: (token: string, user: any) => void;
@@ -20,6 +21,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
 
       localStorage.setItem("access_token", data.access_token);
       localStorage.setItem("current_user", JSON.stringify(data.user));
+      markStoredSessionCurrent();
 
       onLogin(data.access_token, data.user);
     } catch (error) {
