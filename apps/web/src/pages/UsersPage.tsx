@@ -8,23 +8,26 @@ import {
 } from "../api/usersApi";
 import DataTable from "../components/DataTable";
 import ConfirmModal from "../components/ConfirmModal";
+import {
+  PASSWORD_MIN_LENGTH,
+  passwordPolicySummary,
+  validatePassword,
+} from "../utils/passwordPolicy";
+import { isAdministrator } from "../utils/roles";
 
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
   const [newUser, setNewUser] = useState({
     username: "",
     email: "",
     password: "",
     role: "user",
   });
-
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
-
   const [editForm, setEditForm] = useState({
     username: "",
     email: "",
@@ -34,16 +37,19 @@ export default function UsersPage() {
 
   const savedUser = localStorage.getItem("current_user");
   const currentUser = savedUser ? JSON.parse(savedUser) : null;
-  const isAdmin = currentUser?.role?.toLowerCase() === "admin";
+  const isAdmin = isAdministrator(currentUser?.role);
 
   async function loadUsers() {
     try {
       setLoading(true);
       setError("");
-      const data = await getUsers();
-      setUsers(data);
-    } catch {
-      setError("Failed to load users.");
+      setUsers(await getUsers());
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Failed to load users."
+      );
     } finally {
       setLoading(false);
     }
@@ -62,8 +68,12 @@ export default function UsersPage() {
         currentUsers.filter((user) => user.id !== deleteTarget.id)
       );
       setDeleteTarget(null);
-    } catch {
-      setError("Failed to delete user.");
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Failed to delete user."
+      );
     }
   }
 
@@ -78,50 +88,70 @@ export default function UsersPage() {
         email: user.email,
         role: nextRole,
       });
-
       setUsers((currentUsers) =>
         currentUsers.map((currentUser) =>
           currentUser.id === user.id ? updatedUser : currentUser
         )
       );
-    } catch {
-      setError("Failed to update user role.");
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Failed to update user role."
+      );
     }
   }
 
   async function handleCreateUser(event: React.FormEvent) {
     event.preventDefault();
+    setError("");
+
+    const passwordError = validatePassword(
+      newUser.password,
+      newUser.username.trim(),
+      newUser.email.trim()
+    );
+    if (passwordError) {
+      setError(passwordError);
+      return;
+    }
 
     try {
-      setError("");
-
       const createdUser = await createUser(newUser);
-
       setUsers((currentUsers) => [...currentUsers, createdUser]);
-
       setNewUser({
         username: "",
         email: "",
         password: "",
         role: "user",
       });
-    } catch (error) {
-      if (error instanceof Error) {
-        setError(error.message);
-      } else {
-        setError("Failed to create user.");
-      }
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Failed to create user."
+      );
     }
   }
 
   async function handleSaveEdit(event: React.FormEvent) {
     event.preventDefault();
-
     if (!editingUser) return;
+
+    if (editForm.password) {
+      const passwordError = validatePassword(
+        editForm.password,
+        editForm.username.trim(),
+        editForm.email.trim()
+      );
+      if (passwordError) {
+        setError(passwordError);
+        return;
+      }
+    }
 
     try {
       setError("");
-
       const updatePayload: {
         username: string;
         email: string;
@@ -133,18 +163,16 @@ export default function UsersPage() {
         role: editForm.role,
       };
 
-      if (editForm.password.trim()) {
+      if (editForm.password) {
         updatePayload.password = editForm.password;
       }
 
       const updatedUser = await updateUser(editingUser.id, updatePayload);
-
       setUsers((currentUsers) =>
         currentUsers.map((user) =>
           user.id === editingUser.id ? updatedUser : user
         )
       );
-
       setEditingUser(null);
       setEditForm({
         username: "",
@@ -152,8 +180,12 @@ export default function UsersPage() {
         password: "",
         role: "",
       });
-    } catch {
-      setError("Failed to update user.");
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Failed to update user."
+      );
     }
   }
 
@@ -187,14 +219,10 @@ export default function UsersPage() {
                 >
                   Edit
                 </button>
-
                 <button onClick={() => handleChangeRole(user)}>
                   Change Role
                 </button>
-
-                <button onClick={() => setDeleteTarget(user)}>
-                  Delete
-                </button>
+                <button onClick={() => setDeleteTarget(user)}>Delete</button>
               </div>
             ),
           },
@@ -202,15 +230,17 @@ export default function UsersPage() {
       : []),
   ];
 
-  if (loading) {
-    return <h2>Loading users...</h2>;
-  }
+  if (loading) return <h2>Loading users...</h2>;
+
+  const passwordInputProps = {
+    minLength: PASSWORD_MIN_LENGTH,
+    autoComplete: "new-password",
+  };
 
   return (
     <div>
       <h1>Users</h1>
-
-      {error && <p style={{ color: "red" }}>{error}</p>}
+      {error && <p role="alert" style={{ color: "#ef4444" }}>{error}</p>}
 
       {isAdmin && (
         <form
@@ -231,7 +261,6 @@ export default function UsersPage() {
             }
             required
           />
-
           <input
             type="email"
             placeholder="Email"
@@ -241,7 +270,6 @@ export default function UsersPage() {
             }
             required
           />
-
           <input
             type="password"
             placeholder="Password"
@@ -249,9 +277,10 @@ export default function UsersPage() {
             onChange={(event) =>
               setNewUser({ ...newUser, password: event.target.value })
             }
+            aria-describedby="admin-password-requirements"
+            {...passwordInputProps}
             required
           />
-
           <select
             value={newUser.role}
             onChange={(event) =>
@@ -263,8 +292,13 @@ export default function UsersPage() {
             <option value="engineer">engineer</option>
             <option value="viewer">viewer</option>
           </select>
-
           <button type="submit">Add User</button>
+          <small
+            id="admin-password-requirements"
+            style={{ flexBasis: "100%", color: "#94a3b8" }}
+          >
+            Password requirement: {passwordPolicySummary}
+          </small>
         </form>
       )}
 
@@ -277,12 +311,11 @@ export default function UsersPage() {
             marginTop: "20px",
             flexWrap: "wrap",
             padding: "16px",
-            border: "1px solid #ddd",
+            border: "1px solid #334155",
             borderRadius: "8px",
           }}
         >
-          <strong>Edit User</strong>
-
+          <strong style={{ flexBasis: "100%" }}>Edit User</strong>
           <input
             type="text"
             placeholder="Username"
@@ -292,7 +325,6 @@ export default function UsersPage() {
             }
             required
           />
-
           <input
             type="email"
             placeholder="Email"
@@ -302,16 +334,16 @@ export default function UsersPage() {
             }
             required
           />
-
           <input
             type="password"
-            placeholder="New password optional"
+            placeholder="New password (optional)"
             value={editForm.password}
             onChange={(event) =>
               setEditForm({ ...editForm, password: event.target.value })
             }
+            aria-describedby="edit-password-requirements"
+            {...passwordInputProps}
           />
-
           <select
             value={editForm.role}
             onChange={(event) =>
@@ -323,12 +355,16 @@ export default function UsersPage() {
             <option value="viewer">viewer</option>
             <option value="user">user</option>
           </select>
-
           <button type="submit">Save Changes</button>
-
           <button type="button" onClick={() => setEditingUser(null)}>
             Cancel
           </button>
+          <small
+            id="edit-password-requirements"
+            style={{ flexBasis: "100%", color: "#94a3b8" }}
+          >
+            Leave blank to keep the current password. New passwords: {passwordPolicySummary}
+          </small>
         </form>
       )}
 

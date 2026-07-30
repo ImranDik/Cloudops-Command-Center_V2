@@ -1,4 +1,5 @@
 import { apiPost } from "../api/client";
+import type { AppRole } from "../utils/roles";
 
 export interface LoginResponse {
   access_token: string;
@@ -6,7 +7,7 @@ export interface LoginResponse {
     id: number;
     username: string;
     email: string;
-    role: string;
+    role: AppRole;
   };
 }
 
@@ -26,18 +27,20 @@ export interface SignupResponse {
     id: number;
     username: string;
     email: string;
-    role: string;
+    role: AppRole;
   };
 }
 
 export async function signup(
   username: string,
   email: string,
-  password: string
+  password: string,
+  role: AppRole,
 ): Promise<SignupResponse> {
   return apiPost<SignupResponse>("/signup", {
     username,
     email,
     password,
+    role,
   });
 }

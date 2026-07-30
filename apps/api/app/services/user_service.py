@@ -4,6 +4,9 @@ from werkzeug.security import generate_password_hash
 
 from ..extensions import db
 from ..models import User
+from .password_policy import validate_password
+
+VALID_USER_ROLES = {"user", "admin", "viewer", "engineer"}
 
 
 def get_all_users():
@@ -20,6 +23,18 @@ def user_exists(username, email):
 
 
 def create_user_record(username, email, password, role="viewer"):
+    role = str(role).strip().lower()
+    if role not in VALID_USER_ROLES:
+        return None, "Invalid role. Choose user, admin, viewer, or engineer"
+
+    normalized_password, password_error = validate_password(
+        password,
+        username,
+        email,
+    )
+    if password_error:
+        return None, password_error
+
     existing_user = user_exists(username, email)
 
     if existing_user:
@@ -28,7 +43,7 @@ def create_user_record(username, email, password, role="viewer"):
     user = User(
         username=username,
         email=email,
-        password_hash=generate_password_hash(password),
+        password_hash=generate_password_hash(normalized_password),
         role=role
     )
 
@@ -53,10 +68,20 @@ def update_user(user_id, data):
         user.email = data["email"]
 
     if "role" in data:
-        user.role = data["role"]
+        role = str(data["role"]).strip().lower()
+        if role not in VALID_USER_ROLES:
+            return None, "Invalid role. Choose user, admin, viewer, or engineer"
+        user.role = role
 
     if "password" in data:
-        user.password_hash = generate_password_hash(data["password"])
+        normalized_password, password_error = validate_password(
+            data["password"],
+            data.get("username", user.username),
+            data.get("email", user.email),
+        )
+        if password_error:
+            return None, password_error
+        user.password_hash = generate_password_hash(normalized_password)
 
     db.session.commit()
 

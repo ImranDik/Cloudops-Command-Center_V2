@@ -1,0 +1,911 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  CloudOps Command Center operational monitoring. Deploy in regional mode in
+  ap-southeast-2 for ECS, ALB, RDS, logs, CodeBuild and CodePipeline. Deploy
+  again in edge mode in us-east-1 for CloudFront and CloudFront-WAF alarms.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Project and mode
+        Parameters:
+          - ProjectName
+          - Environment
+          - DeploymentMode
+          - Owner
+          - CostCentre
+      - Label:
+          default: Notifications and edge handoff
+        Parameters:
+          - NotificationEmail
+          - CloudFrontDistributionId
+          - CloudFrontWebAclName
+          - EdgeMetricsRegion
+      - Label:
+          default: Alarm controls
+        Parameters:
+          - EnableApplicationAlarms
+          - EcsCpuThreshold
+          - EcsMemoryThreshold
+          - Alb5xxThreshold
+          - AlbResponseTimeThreshold
+          - RdsCpuThreshold
+          - RdsFreeStorageThresholdBytes
+          - RdsFreeMemoryThresholdBytes
+          - CloudFrontErrorRateThreshold
+      - Label:
+          default: Retention
+        Parameters:
+          - OperationalEventRetentionDays
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: cloudops-command-center
+    MinLength: 3
+    MaxLength: 23
+    AllowedPattern: "^[a-z][a-z0-9-]*[a-z0-9]$"
+  Environment:
+    Type: String
+    AllowedValues: [dev, test, prod]
+  DeploymentMode:
+    Type: String
+    Default: regional
+    AllowedValues: [regional, edge]
+  Owner:
+    Type: String
+    Default: CloudOps
+    MinLength: 2
+    MaxLength: 64
+  CostCentre:
+    Type: String
+    Default: REPLACE_WITH_COST_CENTRE
+    MinLength: 2
+    MaxLength: 64
+  NotificationEmail:
+    Type: String
+    Default: ""
+    MaxLength: 254
+    AllowedPattern: "^$|^REPLACE_WITH_NOTIFICATION_EMAIL$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+  CloudFrontDistributionId:
+    Type: String
+    Default: ""
+    MaxLength: 64
+    AllowedPattern: "^$|^REPLACE_WITH_CLOUDFRONT_DISTRIBUTION_ID$|^[A-Z0-9]+$"
+    ConstraintDescription: Required only for the us-east-1 edge monitoring deployment.
+  CloudFrontWebAclName:
+    Type: String
+    Default: ""
+    MaxLength: 128
+    AllowedPattern: "^$|^REPLACE_WITH_CLOUDFRONT_WAF_NAME$|^[A-Za-z0-9_-]+$"
+  EdgeMetricsRegion:
+    Type: String
+    Default: us-east-1
+    AllowedValues: [us-east-1]
+  EnableApplicationAlarms:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+  EcsCpuThreshold:
+    Type: Number
+    Default: 80
+    MinValue: 1
+    MaxValue: 100
+  EcsMemoryThreshold:
+    Type: Number
+    Default: 85
+    MinValue: 1
+    MaxValue: 100
+  Alb5xxThreshold:
+    Type: Number
+    Default: 10
+    MinValue: 1
+    MaxValue: 1000000
+  AlbResponseTimeThreshold:
+    Type: Number
+    Default: 2
+    MinValue: 0.1
+    MaxValue: 120
+  RdsCpuThreshold:
+    Type: Number
+    Default: 80
+    MinValue: 1
+    MaxValue: 100
+  RdsFreeStorageThresholdBytes:
+    Type: Number
+    Default: 5368709120
+    MinValue: 104857600
+  RdsFreeMemoryThresholdBytes:
+    Type: Number
+    Default: 268435456
+    MinValue: 67108864
+  CloudFrontErrorRateThreshold:
+    Type: Number
+    Default: 5
+    MinValue: 0.1
+    MaxValue: 100
+  OperationalEventRetentionDays:
+    Type: Number
+    Default: 90
+    AllowedValues: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]
+
+Conditions:
+  IsRegionalMode: !Equals [!Ref DeploymentMode, regional]
+  IsEdgeMode: !Equals [!Ref DeploymentMode, edge]
+  CreateRegionalApplicationAlarms: !And
+    - !Condition IsRegionalMode
+    - !Equals [!Ref EnableApplicationAlarms, "true"]
+  HasNotificationEmail: !And
+    - !Not [!Equals [!Ref NotificationEmail, ""]]
+    - !Not [!Equals [!Ref NotificationEmail, REPLACE_WITH_NOTIFICATION_EMAIL]]
+  HasEdgeDistribution: !And
+    - !Condition IsEdgeMode
+    - !Not [!Equals [!Ref CloudFrontDistributionId, ""]]
+    - !Not [!Equals [!Ref CloudFrontDistributionId, REPLACE_WITH_CLOUDFRONT_DISTRIBUTION_ID]]
+  HasEdgeWebAcl: !And
+    - !Condition IsEdgeMode
+    - !Not [!Equals [!Ref CloudFrontWebAclName, ""]]
+    - !Not [!Equals [!Ref CloudFrontWebAclName, REPLACE_WITH_CLOUDFRONT_WAF_NAME]]
+
+Resources:
+  OperationalNotificationTopic:
+    Type: AWS::SNS::Topic
+    Condition: IsRegionalMode
+    Properties:
+      TopicName: !Sub "${ProjectName}-${Environment}-operations"
+      DisplayName: CloudOps operational notifications
+      KmsMasterKeyId:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  EdgeOperationalNotificationTopic:
+    Type: AWS::SNS::Topic
+    Condition: IsEdgeMode
+    Properties:
+      TopicName: !Sub "${ProjectName}-${Environment}-edge-operations"
+      DisplayName: CloudOps edge operational notifications
+      KmsMasterKeyId: alias/aws/sns
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  OperationalTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Condition: IsRegionalMode
+    Properties:
+      Topics: [!Ref OperationalNotificationTopic]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowAwsServices
+            Effect: Allow
+            Principal:
+              Service:
+                - cloudwatch.amazonaws.com
+                - events.amazonaws.com
+                - events.rds.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref OperationalNotificationTopic
+            Condition:
+              StringEquals:
+                "aws:SourceAccount": !Ref AWS::AccountId
+
+  EdgeOperationalTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Condition: IsEdgeMode
+    Properties:
+      Topics: [!Ref EdgeOperationalNotificationTopic]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudWatch
+            Effect: Allow
+            Principal:
+              Service: cloudwatch.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref EdgeOperationalNotificationTopic
+            Condition:
+              StringEquals:
+                "aws:SourceAccount": !Ref AWS::AccountId
+
+  RegionalEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasNotificationEmail
+    Properties:
+      Protocol: email
+      Endpoint: !Ref NotificationEmail
+      TopicArn: !If
+        - IsRegionalMode
+        - !Ref OperationalNotificationTopic
+        - !Ref EdgeOperationalNotificationTopic
+
+  OperationalEventLogGroup:
+    Type: AWS::Logs::LogGroup
+    Condition: IsRegionalMode
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/events/${ProjectName}/${Environment}/operations"
+      KmsKeyId:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ArtifactKmsKeyArn"
+      RetentionInDays: !Ref OperationalEventRetentionDays
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Application
+          Value: CloudOpsCommandCenter
+        - Key: CostCentre
+          Value: !Ref CostCentre
+
+  OperationalEventLogResourcePolicy:
+    Type: AWS::Logs::ResourcePolicy
+    Condition: IsRegionalMode
+    Properties:
+      PolicyName: !Sub "${ProjectName}-${Environment}-eventbridge-operations"
+      PolicyDocument: !Sub
+        - >-
+          {"Version":"2012-10-17","Statement":[{"Sid":"AllowEventBridge","Effect":"Allow",
+          "Principal":{"Service":"events.amazonaws.com"},"Action":["logs:CreateLogStream",
+          "logs:PutLogEvents"],"Resource":"${LogArn}","Condition":{"StringEquals":
+          {"aws:SourceAccount":"${AWS::AccountId}"}}}]}
+        - LogArn: !GetAtt OperationalEventLogGroup.Arn
+
+  OperationsDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Condition: IsRegionalMode
+    Properties:
+      DashboardName: !Sub "${ProjectName}-${Environment}-operations"
+      DashboardBody:
+        Fn::Sub:
+          - |
+            {
+              "start": "-PT6H",
+              "periodOverride": "inherit",
+              "widgets": [
+                {
+                  "type": "text",
+                  "x": 0, "y": 0, "width": 24, "height": 2,
+                  "properties": {
+                    "markdown": "# CloudOps Command Center — ${Environment}\nRegional runtime, database, delivery pipeline, and edge service health."
+                  }
+                },
+                {
+                  "type": "metric",
+                  "x": 0, "y": 2, "width": 12, "height": 6,
+                  "properties": {
+                    "title": "ECS CPU and memory utilization",
+                    "region": "${AWS::Region}",
+                    "view": "timeSeries",
+                    "metrics": [
+                      ["AWS/ECS", "CPUUtilization", "ClusterName", "${ClusterName}", "ServiceName", "${ServiceName}", {"stat": "Average"}],
+                      [".", "MemoryUtilization", ".", ".", ".", ".", {"stat": "Average"}]
+                    ]
+                  }
+                },
+                {
+                  "type": "metric",
+                  "x": 12, "y": 2, "width": 12, "height": 6,
+                  "properties": {
+                    "title": "ECS desired versus running tasks",
+                    "region": "${AWS::Region}",
+                    "view": "timeSeries",
+                    "metrics": [
+                      ["ECS/ContainerInsights", "DesiredTaskCount", "ClusterName", "${ClusterName}", "ServiceName", "${ServiceName}", {"stat": "Average"}],
+                      [".", "RunningTaskCount", ".", ".", ".", ".", {"stat": "Average"}]
+                    ]
+                  }
+                },
+                {
+                  "type": "metric",
+                  "x": 0, "y": 8, "width": 12, "height": 6,
+                  "properties": {
+                    "title": "ALB traffic and latency",
+                    "region": "${AWS::Region}",
+                    "view": "timeSeries",
+                    "metrics": [
+                      ["AWS/ApplicationELB", "RequestCount", "LoadBalancer", "${AlbFullName}", {"stat": "Sum", "yAxis": "left"}],
+                      [".", "TargetResponseTime", ".", ".", {"stat": "Average", "yAxis": "right"}]
+                    ]
+                  }
+                },
+                {
+                  "type": "metric",
+                  "x": 12, "y": 8, "width": 12, "height": 6,
+                  "properties": {
+                    "title": "ALB errors and target health",
+                    "region": "${AWS::Region}",
+                    "view": "timeSeries",
+                    "metrics": [
+                      ["AWS/ApplicationELB", "HTTPCode_ELB_4XX_Count", "LoadBalancer", "${AlbFullName}", {"stat": "Sum"}],
+                      [".", "HTTPCode_ELB_5XX_Count", ".", ".", {"stat": "Sum"}],
+                      [".", "HTTPCode_Target_5XX_Count", ".", ".", "TargetGroup", "${TargetGroupFullName}", {"stat": "Sum"}],
+                      [".", "UnHealthyHostCount", ".", ".", ".", ".", {"stat": "Maximum"}]
+                    ]
+                  }
+                },
+                {
+                  "type": "metric",
+                  "x": 0, "y": 14, "width": 12, "height": 6,
+                  "properties": {
+                    "title": "RDS compute and connections",
+                    "region": "${AWS::Region}",
+                    "view": "timeSeries",
+                    "metrics": [
+                      ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", "${DbIdentifier}", {"stat": "Average"}],
+                      [".", "DatabaseConnections", ".", ".", {"stat": "Average"}]
+                    ]
+                  }
+                },
+                {
+                  "type": "metric",
+                  "x": 12, "y": 14, "width": 12, "height": 6,
+                  "properties": {
+                    "title": "RDS free storage and memory",
+                    "region": "${AWS::Region}",
+                    "view": "timeSeries",
+                    "metrics": [
+                      ["AWS/RDS", "FreeStorageSpace", "DBInstanceIdentifier", "${DbIdentifier}", {"stat": "Average"}],
+                      [".", "FreeableMemory", ".", ".", {"stat": "Average"}]
+                    ]
+                  }
+                },
+                {
+                  "type": "metric",
+                  "x": 0, "y": 20, "width": 12, "height": 6,
+                  "properties": {
+                    "title": "CloudFront requests and error rate",
+                    "region": "${EdgeMetricsRegion}",
+                    "view": "timeSeries",
+                    "metrics": [
+                      ["AWS/CloudFront", "Requests", "DistributionId", "${DistributionId}", "Region", "Global", {"stat": "Sum"}],
+                      [".", "TotalErrorRate", ".", ".", ".", ".", {"stat": "Average", "yAxis": "right"}]
+                    ]
+                  }
+                },
+                {
+                  "type": "metric",
+                  "x": 12, "y": 20, "width": 12, "height": 6,
+                  "properties": {
+                    "title": "CloudFront WAF blocked requests",
+                    "region": "${EdgeMetricsRegion}",
+                    "view": "timeSeries",
+                    "metrics": [
+                      ["AWS/WAFV2", "BlockedRequests", "WebACL", "${CloudFrontWebAclName}", "Rule", "ALL", "Region", "CloudFront", {"stat": "Sum"}]
+                    ]
+                  }
+                },
+                {
+                  "type": "metric",
+                  "x": 0, "y": 26, "width": 12, "height": 6,
+                  "properties": {
+                    "title": "CodeBuild outcomes",
+                    "region": "${AWS::Region}",
+                    "view": "timeSeries",
+                    "metrics": [
+                      ["AWS/CodeBuild", "SucceededBuilds", "ProjectName", "${ProjectName}-${Environment}-backend", {"stat": "Sum"}],
+                      [".", "FailedBuilds", ".", ".", {"stat": "Sum"}],
+                      [".", "SucceededBuilds", ".", "${ProjectName}-${Environment}-frontend", {"stat": "Sum"}],
+                      [".", "FailedBuilds", ".", ".", {"stat": "Sum"}],
+                      [".", "FailedBuilds", ".", "${ProjectName}-${Environment}-infrastructure-validation", {"stat": "Sum"}]
+                    ]
+                  }
+                },
+                {
+                  "type": "metric",
+                  "x": 12, "y": 26, "width": 12, "height": 6,
+                  "properties": {
+                    "title": "CodePipeline duration and failures",
+                    "region": "${AWS::Region}",
+                    "view": "timeSeries",
+                    "metrics": [
+                      ["AWS/CodePipeline", "PipelineDuration", "PipelineName", "${ProjectName}-${Environment}", {"stat": "Average", "yAxis": "left"}],
+                      [".", "FailedPipelineExecutions", ".", ".", {"stat": "Sum", "yAxis": "right"}]
+                    ]
+                  }
+                }
+              ]
+            }
+          - ClusterName:
+              Fn::ImportValue: !Sub "${ProjectName}-${Environment}-EcsClusterName"
+            ServiceName:
+              Fn::ImportValue: !Sub "${ProjectName}-${Environment}-EcsServiceName"
+            AlbFullName:
+              Fn::ImportValue: !Sub "${ProjectName}-${Environment}-AlbFullName"
+            TargetGroupFullName:
+              Fn::ImportValue: !Sub "${ProjectName}-${Environment}-TargetGroupFullName"
+            DbIdentifier:
+              Fn::ImportValue: !Sub "${ProjectName}-${Environment}-DatabaseInstanceIdentifier"
+            DistributionId:
+              Fn::ImportValue: !Sub "${ProjectName}-${Environment}-CloudFrontDistributionId"
+
+  EcsHighCpuAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: CreateRegionalApplicationAlarms
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Environment}-ecs-high-cpu"
+      AlarmDescription: ECS average CPU is above the configured threshold.
+      Namespace: AWS/ECS
+      MetricName: CPUUtilization
+      Dimensions:
+        - Name: ClusterName
+          Value:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-EcsClusterName"
+        - Name: ServiceName
+          Value:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-EcsServiceName"
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      Threshold: !Ref EcsCpuThreshold
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OperationalNotificationTopic]
+      OKActions: [!Ref OperationalNotificationTopic]
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  EcsHighMemoryAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: CreateRegionalApplicationAlarms
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Environment}-ecs-high-memory"
+      Namespace: AWS/ECS
+      MetricName: MemoryUtilization
+      Dimensions:
+        - Name: ClusterName
+          Value:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-EcsClusterName"
+        - Name: ServiceName
+          Value:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-EcsServiceName"
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      Threshold: !Ref EcsMemoryThreshold
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OperationalNotificationTopic]
+      OKActions: [!Ref OperationalNotificationTopic]
+
+  NoHealthyTargetsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: CreateRegionalApplicationAlarms
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Environment}-alb-no-healthy-targets"
+      Namespace: AWS/ApplicationELB
+      MetricName: HealthyHostCount
+      Dimensions:
+        - Name: LoadBalancer
+          Value:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-AlbFullName"
+        - Name: TargetGroup
+          Value:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-TargetGroupFullName"
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 3
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OperationalNotificationTopic]
+      OKActions: [!Ref OperationalNotificationTopic]
+
+  AlbHigh5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: CreateRegionalApplicationAlarms
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Environment}-alb-high-5xx"
+      Namespace: AWS/ApplicationELB
+      MetricName: HTTPCode_Target_5XX_Count
+      Dimensions:
+        - Name: LoadBalancer
+          Value:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-AlbFullName"
+        - Name: TargetGroup
+          Value:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-TargetGroupFullName"
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      Threshold: !Ref Alb5xxThreshold
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OperationalNotificationTopic]
+      OKActions: [!Ref OperationalNotificationTopic]
+
+  AlbHighResponseTimeAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: CreateRegionalApplicationAlarms
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Environment}-alb-high-latency"
+      Namespace: AWS/ApplicationELB
+      MetricName: TargetResponseTime
+      Dimensions:
+        - Name: LoadBalancer
+          Value:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-AlbFullName"
+        - Name: TargetGroup
+          Value:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-TargetGroupFullName"
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      Threshold: !Ref AlbResponseTimeThreshold
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OperationalNotificationTopic]
+      OKActions: [!Ref OperationalNotificationTopic]
+
+  RdsHighCpuAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: CreateRegionalApplicationAlarms
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Environment}-rds-high-cpu"
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions:
+        - Name: DBInstanceIdentifier
+          Value:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-DatabaseInstanceIdentifier"
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      Threshold: !Ref RdsCpuThreshold
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OperationalNotificationTopic]
+      OKActions: [!Ref OperationalNotificationTopic]
+
+  RdsLowStorageAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: CreateRegionalApplicationAlarms
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Environment}-rds-low-storage"
+      Namespace: AWS/RDS
+      MetricName: FreeStorageSpace
+      Dimensions:
+        - Name: DBInstanceIdentifier
+          Value:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-DatabaseInstanceIdentifier"
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      Threshold: !Ref RdsFreeStorageThresholdBytes
+      ComparisonOperator: LessThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OperationalNotificationTopic]
+      OKActions: [!Ref OperationalNotificationTopic]
+
+  RdsLowMemoryAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: CreateRegionalApplicationAlarms
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Environment}-rds-low-memory"
+      Namespace: AWS/RDS
+      MetricName: FreeableMemory
+      Dimensions:
+        - Name: DBInstanceIdentifier
+          Value:
+            Fn::ImportValue: !Sub "${ProjectName}-${Environment}-DatabaseInstanceIdentifier"
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      Threshold: !Ref RdsFreeMemoryThresholdBytes
+      ComparisonOperator: LessThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OperationalNotificationTopic]
+      OKActions: [!Ref OperationalNotificationTopic]
+
+  BackendBuildFailureAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: IsRegionalMode
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Environment}-backend-build-failed"
+      Namespace: AWS/CodeBuild
+      MetricName: FailedBuilds
+      Dimensions:
+        - Name: ProjectName
+          Value: !Sub "${ProjectName}-${Environment}-backend"
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OperationalNotificationTopic]
+
+  FrontendBuildFailureAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: IsRegionalMode
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Environment}-frontend-build-failed"
+      Namespace: AWS/CodeBuild
+      MetricName: FailedBuilds
+      Dimensions:
+        - Name: ProjectName
+          Value: !Sub "${ProjectName}-${Environment}-frontend"
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OperationalNotificationTopic]
+
+  PipelineFailureAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: IsRegionalMode
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Environment}-pipeline-failed"
+      Namespace: AWS/CodePipeline
+      MetricName: FailedPipelineExecutions
+      Dimensions:
+        - Name: PipelineName
+          Value: !Sub "${ProjectName}-${Environment}"
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OperationalNotificationTopic]
+
+  CloudFrontHighErrorRateAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasEdgeDistribution
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Environment}-cloudfront-high-error-rate"
+      Namespace: AWS/CloudFront
+      MetricName: TotalErrorRate
+      Dimensions:
+        - Name: DistributionId
+          Value: !Ref CloudFrontDistributionId
+        - Name: Region
+          Value: Global
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      Threshold: !Ref CloudFrontErrorRateThreshold
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref EdgeOperationalNotificationTopic]
+      OKActions: [!Ref EdgeOperationalNotificationTopic]
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  WafBlockedRequestsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasEdgeWebAcl
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Environment}-waf-blocked-requests"
+      Namespace: AWS/WAFV2
+      MetricName: BlockedRequests
+      Dimensions:
+        - Name: WebACL
+          Value: !Ref CloudFrontWebAclName
+        - Name: Rule
+          Value: ALL
+        - Name: Region
+          Value: CloudFront
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 100
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref EdgeOperationalNotificationTopic]
+
+  FlaskErrorMetricFilter:
+    Type: AWS::Logs::MetricFilter
+    Condition: IsRegionalMode
+    Properties:
+      LogGroupName:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ApplicationLogGroupName"
+      FilterName: !Sub "${ProjectName}-${Environment}-flask-errors"
+      FilterPattern: '"ERROR"'
+      MetricTransformations:
+        - MetricNamespace: !Sub "CloudOps/${Environment}/Application"
+          MetricName: FlaskErrors
+          MetricValue: "1"
+          DefaultValue: 0
+          Unit: Count
+  UnhandledExceptionMetricFilter:
+    Type: AWS::Logs::MetricFilter
+    Condition: IsRegionalMode
+    Properties:
+      LogGroupName:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ApplicationLogGroupName"
+      FilterName: !Sub "${ProjectName}-${Environment}-unhandled-exceptions"
+      FilterPattern: '"Unhandled exception"'
+      MetricTransformations:
+        - MetricNamespace: !Sub "CloudOps/${Environment}/Application"
+          MetricName: UnhandledExceptions
+          MetricValue: "1"
+          DefaultValue: 0
+          Unit: Count
+  AuthenticationFailureMetricFilter:
+    Type: AWS::Logs::MetricFilter
+    Condition: IsRegionalMode
+    Properties:
+      LogGroupName:
+        Fn::ImportValue: !Sub "${ProjectName}-${Environment}-ApplicationLogGroupName"
+      FilterName: !Sub "${ProjectName}-${Environment}-authentication-failures"
+      FilterPattern: '"authentication failed"'
+      MetricTransformations:
+        - MetricNamespace: !Sub "CloudOps/${Environment}/Application"
+          MetricName: AuthenticationFailures
+          MetricValue: "1"
+          DefaultValue: 0
+          Unit: Count
+
+  EcsDeploymentFailureRule:
+    Type: AWS::Events::Rule
+    Condition: IsRegionalMode
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-ecs-deployment-failed"
+      EventPattern:
+        source: [aws.ecs]
+        detail-type: [ECS Deployment State Change]
+        detail:
+          eventName: [SERVICE_DEPLOYMENT_FAILED]
+      State: ENABLED
+      Targets:
+        - Id: OperationsTopic
+          Arn: !Ref OperationalNotificationTopic
+        - Id: OperationsLog
+          Arn: !GetAtt OperationalEventLogGroup.Arn
+  EcsTaskFailureRule:
+    Type: AWS::Events::Rule
+    Condition: IsRegionalMode
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-ecs-task-failed"
+      EventPattern:
+        source: [aws.ecs]
+        detail-type: [ECS Task State Change]
+        detail:
+          clusterArn:
+            - !Sub "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:cluster/${ProjectName}-${Environment}"
+          lastStatus: [STOPPED]
+          stopCode:
+            - TaskFailedToStart
+            - EssentialContainerExited
+      State: ENABLED
+      Targets:
+        - Id: OperationsTopic
+          Arn: !Ref OperationalNotificationTopic
+        - Id: OperationsLog
+          Arn: !GetAtt OperationalEventLogGroup.Arn
+  PipelineFailureRule:
+    Type: AWS::Events::Rule
+    Condition: IsRegionalMode
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-pipeline-state-failed"
+      EventPattern:
+        source: [aws.codepipeline]
+        detail-type: [CodePipeline Pipeline Execution State Change]
+        detail:
+          pipeline: [!Sub "${ProjectName}-${Environment}"]
+          state: [FAILED]
+      State: ENABLED
+      Targets:
+        - Id: OperationsTopic
+          Arn: !Ref OperationalNotificationTopic
+        - Id: OperationsLog
+          Arn: !GetAtt OperationalEventLogGroup.Arn
+  CodeBuildFailureRule:
+    Type: AWS::Events::Rule
+    Condition: IsRegionalMode
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-codebuild-state-failed"
+      EventPattern:
+        source: [aws.codebuild]
+        detail-type: [CodeBuild Build State Change]
+        detail:
+          build-status: [FAILED, FAULT, STOPPED, TIMED_OUT]
+      State: ENABLED
+      Targets:
+        - Id: OperationsTopic
+          Arn: !Ref OperationalNotificationTopic
+        - Id: OperationsLog
+          Arn: !GetAtt OperationalEventLogGroup.Arn
+
+  RdsEventSubscription:
+    Type: AWS::RDS::EventSubscription
+    Condition: IsRegionalMode
+    Properties:
+      SnsTopicArn: !Ref OperationalNotificationTopic
+      SourceType: db-instance
+      SourceIds:
+        - Fn::ImportValue: !Sub "${ProjectName}-${Environment}-DatabaseInstanceIdentifier"
+      EventCategories:
+        - availability
+        - backup
+        - configuration change
+        - deletion
+        - failover
+        - failure
+        - low storage
+        - maintenance
+        - notification
+        - recovery
+        - restoration
+      Enabled: true
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+Outputs:
+  DashboardName:
+    Condition: IsRegionalMode
+    Value: !Ref OperationsDashboard
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-OperationsDashboardName"
+  OperationalNotificationTopicArn:
+    Condition: IsRegionalMode
+    Value: !Ref OperationalNotificationTopic
+    Export:
+      Name: !Sub "${ProjectName}-${Environment}-OperationalNotificationTopicArn"
+  EdgeOperationalNotificationTopicArn:
+    Condition: IsEdgeMode
+    Value: !Ref EdgeOperationalNotificationTopic
+  EcsHighCpuAlarmArn:
+    Condition: CreateRegionalApplicationAlarms
+    Value: !GetAtt EcsHighCpuAlarm.Arn
+  RdsLowStorageAlarmArn:
+    Condition: CreateRegionalApplicationAlarms
+    Value: !GetAtt RdsLowStorageAlarm.Arn
+  CloudFrontHighErrorRateAlarmArn:
+    Condition: HasEdgeDistribution
+    Value: !GetAtt CloudFrontHighErrorRateAlarm.Arn

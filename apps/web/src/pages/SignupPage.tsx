@@ -1,65 +1,86 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signup } from "../services/api";
+import {
+  PASSWORD_MIN_LENGTH,
+  passwordPolicySummary,
+  validatePassword,
+} from "../utils/passwordPolicy";
+import {
+  APP_ROLES,
+  ROLE_DESCRIPTIONS,
+  ROLE_LABELS,
+  type AppRole,
+} from "../utils/roles";
 
 export default function SignupPage() {
   const navigate = useNavigate();
-
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [role, setRole] = useState<AppRole>("user");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (
-  event: React.SyntheticEvent<HTMLFormElement>
-) => {
-  event.preventDefault();
-  setError("");
+    event: React.SyntheticEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+    setError("");
 
-  const cleanUsername = username.trim();
-  const cleanEmail = email.trim();
+    const cleanUsername = username.trim();
+    const cleanEmail = email.trim();
 
-  if (!cleanUsername || !cleanEmail || !password) {
-    setError("Please complete all required fields.");
-    return;
-  }
+    if (!cleanUsername || !cleanEmail || !password) {
+      setError("Please complete all required fields.");
+      return;
+    }
 
-  if (password.length < 8) {
-    setError("Password must be at least 8 characters.");
-    return;
-  }
-
-  if (password !== confirmPassword) {
-    setError("Passwords do not match.");
-    return;
-  }
-
-  if (loading) {
-    return;
-  }
-
-  setLoading(true);
-
-  try {
-    await signup(cleanUsername, cleanEmail, password);
-
-    navigate("/login", {
-      state: {
-        message: "Account created successfully. You can now sign in.",
-      },
-    });
-  } catch (error) {
-    setError(
-      error instanceof Error
-        ? error.message
-        : "Unable to create account."
+    const passwordError = validatePassword(
+      password,
+      cleanUsername,
+      cleanEmail
     );
-  } finally {
-    setLoading(false);
-  }
-};
+    if (passwordError) {
+      setError(passwordError);
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    if (loading) return;
+
+    setLoading(true);
+    try {
+      await signup(cleanUsername, cleanEmail, password, role);
+      navigate("/login", {
+        state: {
+          message: "Account created successfully. You can now sign in.",
+        },
+      });
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to create account."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fieldStyle = {
+    width: "100%",
+    padding: "12px",
+    marginBottom: "16px",
+    border: "1px solid #cbd5e1",
+    borderRadius: "8px",
+    boxSizing: "border-box" as const,
+  };
 
   return (
     <div
@@ -91,8 +112,25 @@ export default function SignupPage() {
           Sign up for CloudOps Command Center
         </p>
 
+        <div
+          style={{
+            marginBottom: "18px",
+            padding: "12px",
+            borderRadius: "8px",
+            background: "#eff6ff",
+            color: "#1e3a8a",
+            fontSize: "13px",
+            lineHeight: 1.45,
+          }}
+        >
+          <strong>Live demo:</strong> role selection is enabled so each access
+          level can be demonstrated. In production, an administrator should
+          assign privileged roles.
+        </div>
+
         {error && (
           <div
+            role="alert"
             style={{
               marginBottom: "16px",
               padding: "12px",
@@ -105,74 +143,57 @@ export default function SignupPage() {
           </div>
         )}
 
-        <label
-          htmlFor="username"
-          style={{ display: "block", marginBottom: "6px" }}
-        >
+        <label htmlFor="username" style={{ display: "block", marginBottom: "6px" }}>
           Username
         </label>
-
         <input
           id="username"
           type="text"
           value={username}
           onChange={(event) => setUsername(event.target.value)}
           autoComplete="username"
-          style={{
-            width: "100%",
-            padding: "12px",
-            marginBottom: "16px",
-            border: "1px solid #cbd5e1",
-            borderRadius: "8px",
-            boxSizing: "border-box",
-          }}
+          required
+          style={fieldStyle}
         />
 
-        <label
-          htmlFor="email"
-          style={{ display: "block", marginBottom: "6px" }}
-        >
+        <label htmlFor="email" style={{ display: "block", marginBottom: "6px" }}>
           Email
         </label>
-
         <input
           id="email"
           type="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           autoComplete="email"
-          style={{
-            width: "100%",
-            padding: "12px",
-            marginBottom: "16px",
-            border: "1px solid #cbd5e1",
-            borderRadius: "8px",
-            boxSizing: "border-box",
-          }}
+          required
+          style={fieldStyle}
         />
 
-        <label
-          htmlFor="password"
-          style={{ display: "block", marginBottom: "6px" }}
-        >
+        <label htmlFor="password" style={{ display: "block", marginBottom: "6px" }}>
           Password
         </label>
-
         <input
           id="password"
           type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="new-password"
-          style={{
-            width: "100%",
-            padding: "12px",
-            marginBottom: "16px",
-            border: "1px solid #cbd5e1",
-            borderRadius: "8px",
-            boxSizing: "border-box",
-          }}
+          minLength={PASSWORD_MIN_LENGTH}
+          aria-describedby="password-requirements"
+          required
+          style={{ ...fieldStyle, marginBottom: "8px" }}
         />
+        <p
+          id="password-requirements"
+          style={{
+            margin: "0 0 16px",
+            color: "#475569",
+            fontSize: "13px",
+            lineHeight: 1.45,
+          }}
+        >
+          {passwordPolicySummary}
+        </p>
 
         <label
           htmlFor="confirmPassword"
@@ -180,22 +201,42 @@ export default function SignupPage() {
         >
           Confirm Password
         </label>
-
         <input
           id="confirmPassword"
           type="password"
           value={confirmPassword}
           onChange={(event) => setConfirmPassword(event.target.value)}
           autoComplete="new-password"
-          style={{
-            width: "100%",
-            padding: "12px",
-            marginBottom: "20px",
-            border: "1px solid #cbd5e1",
-            borderRadius: "8px",
-            boxSizing: "border-box",
-          }}
+          minLength={PASSWORD_MIN_LENGTH}
+          required
+          style={{ ...fieldStyle, marginBottom: "20px" }}
         />
+
+        <label htmlFor="role" style={{ display: "block", marginBottom: "6px" }}>
+          Account role
+        </label>
+        <select
+          id="role"
+          value={role}
+          onChange={(event) => setRole(event.target.value as AppRole)}
+          style={{ ...fieldStyle, marginBottom: "8px", background: "#ffffff" }}
+        >
+          {APP_ROLES.map((roleOption) => (
+            <option key={roleOption} value={roleOption}>
+              {ROLE_LABELS[roleOption]}
+            </option>
+          ))}
+        </select>
+        <p
+          style={{
+            margin: "0 0 20px",
+            color: "#475569",
+            fontSize: "13px",
+            lineHeight: 1.45,
+          }}
+        >
+          {ROLE_DESCRIPTIONS[role]}
+        </p>
 
         <button
           type="submit"
@@ -216,8 +257,7 @@ export default function SignupPage() {
         </button>
 
         <p style={{ marginBottom: 0, textAlign: "center" }}>
-          Already have an account?{" "}
-          <Link to="/login">Sign in</Link>
+          Already have an account? <Link to="/login">Sign in</Link>
         </p>
       </form>
     </div>

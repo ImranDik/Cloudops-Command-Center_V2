@@ -1,0 +1,16 @@
+[
+  {"ParameterKey": "ProjectName", "ParameterValue": "cloudops-command-center"},
+  {"ParameterKey": "Environment", "ParameterValue": "test"},
+  {"ParameterKey": "Owner", "ParameterValue": "CloudOps"},
+  {"ParameterKey": "CostCentre", "ParameterValue": "REPLACE_WITH_COST_CENTRE"},
+  {"ParameterKey": "DomainName", "ParameterValue": ""},
+  {"ParameterKey": "HostedZoneId", "ParameterValue": ""},
+  {"ParameterKey": "CloudFrontCertificateArn", "ParameterValue": ""},
+  {"ParameterKey": "EnableWwwAlias", "ParameterValue": "false"},
+  {"ParameterKey": "BackendOriginProtocolPolicy", "ParameterValue": "http-only"},
+  {"ParameterKey": "EnableIpv6", "ParameterValue": "true"},
+  {"ParameterKey": "PriceClass", "ParameterValue": "PriceClass_200"},
+  {"ParameterKey": "EnableCloudFrontAccessLogging", "ParameterValue": "true"},
+  {"ParameterKey": "ContentSecurityPolicy", "ParameterValue": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"},
+  {"ParameterKey": "CloudFrontWebAclArn", "ParameterValue": "REPLACE_WITH_CLOUDFRONT_WAF_ARN"}
+]

@@ -1,0 +1,11 @@
+[
+  {"ParameterKey": "ProjectName", "ParameterValue": "cloudops-command-center"},
+  {"ParameterKey": "Environment", "ParameterValue": "test"},
+  {"ParameterKey": "DeploymentMode", "ParameterValue": "regional"},
+  {"ParameterKey": "Owner", "ParameterValue": "CloudOps"},
+  {"ParameterKey": "CostCentre", "ParameterValue": "REPLACE_WITH_COST_CENTRE"},
+  {"ParameterKey": "NotificationEmail", "ParameterValue": "REPLACE_WITH_NOTIFICATION_EMAIL"},
+  {"ParameterKey": "CloudFrontWebAclName", "ParameterValue": "REPLACE_WITH_CLOUDFRONT_WAF_NAME"},
+  {"ParameterKey": "EnableApplicationAlarms", "ParameterValue": "true"},
+  {"ParameterKey": "OperationalEventRetentionDays", "ParameterValue": "90"}
+]

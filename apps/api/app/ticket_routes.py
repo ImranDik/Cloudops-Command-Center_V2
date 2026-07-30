@@ -12,6 +12,8 @@ tickets_bp = Blueprint("tickets", __name__)
 VALID_STATUSES = {"open", "in_progress", "investigating", "resolved", "closed"}
 VALID_PRIORITIES = {"low", "medium", "high", "critical"}
 VALID_TYPES = {"incident", "request", "problem", "change"}
+TICKET_ROLES = {"admin", "engineer", "user"}
+ADMIN_ROLES = {"admin", "engineer"}
 
 
 def _current_user_id():
@@ -41,7 +43,14 @@ def _validate_choice(data, field, valid_values):
 @tickets_bp.get("/tickets")
 @jwt_required()
 def list_tickets():
+    claims = get_jwt()
+    role = claims.get("role")
+    if role not in TICKET_ROLES:
+        return jsonify({"error": "This role cannot access tickets"}), 403
+
     query = Ticket.query
+    if role not in ADMIN_ROLES:
+        query = query.filter(Ticket.created_by_id == _current_user_id())
 
     status = request.args.get("status", "").strip().lower()
     priority = request.args.get("priority", "").strip().lower()
@@ -64,15 +73,27 @@ def list_tickets():
 @tickets_bp.get("/tickets/<int:ticket_id>")
 @jwt_required()
 def get_ticket(ticket_id):
+    claims = get_jwt()
+    if claims.get("role") not in TICKET_ROLES:
+        return jsonify({"error": "This role cannot access tickets"}), 403
+
     ticket = db.session.get(Ticket, ticket_id)
     if ticket is None:
         return jsonify({"error": "Ticket not found"}), 404
+    if (
+        claims.get("role") not in ADMIN_ROLES
+        and ticket.created_by_id != _current_user_id()
+    ):
+        return jsonify({"error": "You can only view your own tickets"}), 403
     return jsonify(ticket.to_dict()), 200
 
 
 @tickets_bp.post("/tickets")
 @jwt_required()
 def create_ticket():
+    if get_jwt().get("role") not in TICKET_ROLES:
+        return jsonify({"error": "This role cannot create tickets"}), 403
+
     data = request.get_json() or {}
     title = str(data.get("title", "")).strip()
     description = str(data.get("description", "")).strip()
@@ -126,9 +147,20 @@ def create_ticket():
 @tickets_bp.put("/tickets/<int:ticket_id>")
 @jwt_required()
 def update_ticket(ticket_id):
+    if get_jwt().get("role") not in TICKET_ROLES:
+        return jsonify({"error": "This role cannot edit tickets"}), 403
+
     ticket = db.session.get(Ticket, ticket_id)
     if ticket is None:
         return jsonify({"error": "Ticket not found"}), 404
+
+    claims = get_jwt()
+    user_id = _current_user_id()
+    if (
+        claims.get("role") not in ADMIN_ROLES
+        and ticket.created_by_id != user_id
+    ):
+        return jsonify({"error": "You can only edit your own tickets"}), 403
 
     data = request.get_json() or {}
     for field, values in (
@@ -180,14 +212,19 @@ def update_ticket(ticket_id):
 @tickets_bp.delete("/tickets/<int:ticket_id>")
 @jwt_required()
 def delete_ticket(ticket_id):
+    if get_jwt().get("role") not in TICKET_ROLES:
+        return jsonify({"error": "This role cannot delete tickets"}), 403
+
     ticket = db.session.get(Ticket, ticket_id)
     if ticket is None:
         return jsonify({"error": "Ticket not found"}), 404
 
     claims = get_jwt()
     user_id = _current_user_id()
-    if claims.get("role") != "admin" and ticket.created_by_id != user_id:
-        return jsonify({"error": "Only an admin or the ticket creator can delete this ticket"}), 403
+    if claims.get("role") not in ADMIN_ROLES and ticket.created_by_id != user_id:
+        return jsonify({
+            "error": "Only an admin, engineer, or the ticket creator can delete this ticket"
+        }), 403
 
     db.session.delete(ticket)
     db.session.commit()

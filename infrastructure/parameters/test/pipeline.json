@@ -1,0 +1,16 @@
+[
+  {"ParameterKey": "ProjectName", "ParameterValue": "cloudops-command-center"},
+  {"ParameterKey": "Environment", "ParameterValue": "test"},
+  {"ParameterKey": "Owner", "ParameterValue": "CloudOps"},
+  {"ParameterKey": "CostCentre", "ParameterValue": "REPLACE_WITH_COST_CENTRE"},
+  {"ParameterKey": "GitHubOwner", "ParameterValue": "REPLACE_WITH_GITHUB_OWNER"},
+  {"ParameterKey": "GitHubRepository", "ParameterValue": "REPLACE_WITH_GITHUB_REPOSITORY"},
+  {"ParameterKey": "BranchName", "ParameterValue": "test"},
+  {"ParameterKey": "EnableInfrastructureValidation", "ParameterValue": "true"},
+  {"ParameterKey": "EnableManualApproval", "ParameterValue": "false"},
+  {"ParameterKey": "ExecutionMode", "ParameterValue": "QUEUED"},
+  {"ParameterKey": "BuildLogRetentionDays", "ParameterValue": "30"},
+  {"ParameterKey": "BackendDirectory", "ParameterValue": "apps/api"},
+  {"ParameterKey": "FrontendDirectory", "ParameterValue": "apps/web"},
+  {"ParameterKey": "FrontendOutputDirectory", "ParameterValue": "dist"}
+]

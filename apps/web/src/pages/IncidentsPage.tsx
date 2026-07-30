@@ -11,6 +11,7 @@ import {
   type TicketType,
 } from "../api/incidentsApi";
 import { getUsers, type User } from "../api/usersApi";
+import HelpAssistantPage from "./HelpAssistantPage";
 import "./IncidentsPage.css";
 
 const emptyForm: TicketInput = {
@@ -264,6 +265,22 @@ export default function IncidentsPage() {
             </table>
           </div>
         )}
+      </section>
+
+      <section className="ticket-assistant-section">
+        <div className="ticket-assistant-heading">
+          <span>AI incident support</span>
+          <h2>Investigate and document tickets with CloudOps Guide</h2>
+          <p>
+            Ask for diagnostic guidance, troubleshooting steps, or help turning
+            technical details into a clear incident report.
+          </p>
+        </div>
+
+        <HelpAssistantPage
+          embedded
+          contextLabel="Incidents / Tickets"
+        />
       </section>
 
       {showForm && (

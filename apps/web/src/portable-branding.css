@@ -1,0 +1,19 @@
+header > h1 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+header > h1::before {
+  content: "";
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  background: url("/cloudops-command-center-icon.png") center / contain no-repeat;
+  filter: drop-shadow(0 3px 8px rgb(14 165 233 / 28%));
+}
+
+.jumper-placeholder-content .jumper-button-primary {
+  min-width: 180px;
+  letter-spacing: 0.06em;
+}

@@ -1,0 +1,107 @@
+version: 0.2
+
+env:
+  shell: bash
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.12
+    commands:
+      - set -euo pipefail
+      - python -m pip install --disable-pip-version-check -r "${CODEBUILD_SRC_DIR}/${BACKEND_DIRECTORY}/requirements.txt"
+
+  pre_build:
+    commands:
+      - set -euo pipefail
+      - export COMMIT_SHA="${CODEBUILD_RESOLVED_SOURCE_VERSION:-local}"
+      - export SHORT_SHA="$(printf '%s' "${COMMIT_SHA}" | cut -c1-12)"
+      - export IMMUTABLE_IMAGE_TAG="sha-${SHORT_SHA}"
+      - export IMAGE_URI="${ECR_REPOSITORY_URI}:${IMMUTABLE_IMAGE_TAG}"
+      - |
+        if [[ "${BUILD_MODE}" == "build" ]]; then
+          aws ecr get-login-password --region "${AWS_DEFAULT_REGION}" |
+            docker login --username AWS --password-stdin "${ECR_REPOSITORY_URI%%/*}"
+        fi
+
+  build:
+    commands:
+      - set -euo pipefail
+      - cd "${CODEBUILD_SRC_DIR}/${BACKEND_DIRECTORY}"
+      - python -m pytest -q
+      - cd "${CODEBUILD_SRC_DIR}"
+      - |
+        if [[ "${BUILD_MODE}" == "build" ]]; then
+          docker build \
+            --file "${DOCKERFILE_PATH}" \
+            --tag "${IMAGE_URI}" \
+            --label "org.opencontainers.image.revision=${COMMIT_SHA}" \
+            --label "org.opencontainers.image.source=${CODEBUILD_SOURCE_REPO_URL:-unknown}" \
+            "${BACKEND_DIRECTORY}"
+          docker tag "${IMAGE_URI}" "${ECR_REPOSITORY_URI}:${DEPLOY_ENVIRONMENT}"
+          if [[ "${DEPLOY_ENVIRONMENT}" != "prod" ]]; then
+            docker tag "${IMAGE_URI}" "${ECR_REPOSITORY_URI}:latest"
+          fi
+        fi
+
+  post_build:
+    commands:
+      - set -euo pipefail
+      - cd "${CODEBUILD_SRC_DIR}"
+      - |
+        if [[ "${BUILD_MODE}" != "build" ]]; then
+          echo "Backend test mode completed; no image was pushed."
+          printf '[]\n' > imagedefinitions.json
+        fi
+      - |
+        if [[ "${BUILD_MODE}" == "build" ]]; then
+          docker push "${IMAGE_URI}"
+          docker push "${ECR_REPOSITORY_URI}:${DEPLOY_ENVIRONMENT}"
+        fi
+      - |
+        if [[ "${BUILD_MODE}" == "build" && "${DEPLOY_ENVIRONMENT}" != "prod" ]]; then
+          docker push "${ECR_REPOSITORY_URI}:latest"
+        fi
+      - |
+        if [[ "${BUILD_MODE}" == "build" ]]; then
+          printf '[{"name":"%s","imageUri":"%s"}]\n' "${ECS_CONTAINER_NAME}" "${IMAGE_URI}" > imagedefinitions.json
+        fi
+      - |
+        if [[ "${BUILD_MODE}" == "build" && "${RUN_DATABASE_MIGRATIONS}" == "true" ]]; then
+          NETWORK_CONFIGURATION="awsvpcConfiguration={subnets=[${PRIVATE_SUBNET_IDS}],securityGroups=[${ECS_TASK_SECURITY_GROUP_ID}],assignPublicIp=DISABLED}"
+          MIGRATION_TASK_ARN="$(
+            aws ecs run-task \
+              --region "${AWS_DEFAULT_REGION}" \
+              --cluster "${ECS_CLUSTER_NAME}" \
+              --task-definition "${MIGRATION_TASK_DEFINITION_ARN}" \
+              --launch-type FARGATE \
+              --network-configuration "${NETWORK_CONFIGURATION}" \
+              --query 'tasks[0].taskArn' \
+              --output text
+          )"
+          if [[ -z "${MIGRATION_TASK_ARN}" || "${MIGRATION_TASK_ARN}" == "None" ]]; then
+            echo "ECS did not start the database migration task." >&2
+            exit 1
+          fi
+          aws ecs wait tasks-stopped \
+            --region "${AWS_DEFAULT_REGION}" \
+            --cluster "${ECS_CLUSTER_NAME}" \
+            --tasks "${MIGRATION_TASK_ARN}"
+          MIGRATION_EXIT_CODE="$(
+            aws ecs describe-tasks \
+              --region "${AWS_DEFAULT_REGION}" \
+              --cluster "${ECS_CLUSTER_NAME}" \
+              --tasks "${MIGRATION_TASK_ARN}" \
+              --query "tasks[0].containers[?name=='migration'].exitCode | [0]" \
+              --output text
+          )"
+          if [[ "${MIGRATION_EXIT_CODE}" != "0" ]]; then
+            echo "Database migration failed with exit code ${MIGRATION_EXIT_CODE}." >&2
+            exit 1
+          fi
+        fi
+
+artifacts:
+  files:
+    - imagedefinitions.json
+  discard-paths: true

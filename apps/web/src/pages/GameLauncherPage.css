@@ -1,0 +1,148 @@
+.game-launcher {
+  display: grid;
+  gap: 20px;
+}
+
+.game-launcher__header {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  justify-content: space-between;
+}
+
+.game-launcher__header h1 {
+  margin: 0;
+}
+
+.game-launcher__eyebrow {
+  color: #38bdf8;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  margin: 0 0 6px;
+  text-transform: uppercase;
+}
+
+.game-launcher__description {
+  color: #cbd5e1;
+  margin: 8px 0 0;
+}
+
+.game-launcher__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.game-launcher__button {
+  background: #1e293b;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  color: #f8fafc;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 10px 14px;
+  text-decoration: none;
+}
+
+.game-launcher__button:hover:not(:disabled) {
+  background: #334155;
+}
+
+.game-launcher__button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.game-launcher__button--primary {
+  background: #0284c7;
+  border-color: #38bdf8;
+}
+
+.game-launcher__button--primary:hover {
+  background: #0369a1;
+}
+
+.game-launcher__shell {
+  background: #020617;
+  border: 1px solid #334155;
+  border-radius: 14px;
+  box-shadow: 0 20px 50px rgb(2 6 23 / 45%);
+  min-height: 620px;
+  overflow: hidden;
+}
+
+.game-launcher__message {
+  align-items: center;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: center;
+  min-height: 620px;
+  padding: 32px;
+  text-align: center;
+}
+
+.game-launcher__message strong {
+  color: #f8fafc;
+  font-size: 1.15rem;
+}
+
+.game-launcher__message code {
+  color: #7dd3fc;
+}
+
+.game-launcher__error {
+  color: #fca5a5;
+  font-size: 0.875rem;
+}
+
+.game-launcher__spinner {
+  animation: game-launcher-spin 0.9s linear infinite;
+  border: 3px solid #334155;
+  border-radius: 50%;
+  border-top-color: #38bdf8;
+  height: 28px;
+  width: 28px;
+}
+
+.game-launcher__frame {
+  background: #000;
+  border: 0;
+  display: block;
+  height: min(74vh, 900px);
+  min-height: 620px;
+  width: 100%;
+}
+
+.game-launcher__version {
+  color: #94a3b8;
+  font-size: 0.8rem;
+  margin: -10px 2px 0;
+}
+
+@keyframes game-launcher-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 720px) {
+  .game-launcher__actions {
+    width: 100%;
+  }
+
+  .game-launcher__button {
+    flex: 1;
+    text-align: center;
+  }
+
+  .game-launcher__frame,
+  .game-launcher__message,
+  .game-launcher__shell {
+    min-height: 520px;
+  }
+}
